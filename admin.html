@@ -72,6 +72,15 @@ h2{font:400 2rem/1.05 var(--mano);margin:0 0 6px}
 .prestito-riga .az .bottone{padding:7px 12px;font-size:.9rem}
 .prestito-riga.chiuso{opacity:.7}
 .vuoto{margin:8px 0 0;color:var(--grigio)}
+/* prestito registrato a mano */
+.nuovo-prestito{margin:0 0 6px;padding:14px;border-radius:12px;background:var(--rosa)}
+.nuovo-prestito h3{font:400 1.45rem/1.1 var(--mano);margin:0}
+.nuovo-prestito .trovati{margin-top:6px;max-height:16.5em;overflow:auto}
+.nuovo-prestito .trovati li:hover{background:var(--pagina)}
+.np-libro{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 12px;border:1.5px solid var(--inchiostro);border-radius:8px;background:#fff}
+.np-libro small{color:var(--grigio)}
+.due-pari{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stato-libro{margin:0;font-size:.95rem}
 
 /* modifica: ricerca */
 .ricerca-cat input{border:2px solid var(--inchiostro);border-radius:12px;padding:12px 14px;font-size:1.05rem;width:100%}
@@ -231,6 +240,28 @@ form{display:grid;gap:12px}
       <button class="link" type="button" id="ricarica-prestiti">Aggiorna</button>
     </div>
     <p class="esito" id="esito-prestiti" aria-live="polite"></p>
+    <div class="a-destra"><button class="bottone chiaro piccolo" type="button" id="apri-np">+ Registra un prestito</button></div>
+    <form class="nuovo-prestito" id="form-prestito" hidden novalidate>
+      <h3>Registra un prestito</h3>
+      <p class="aiuto">Per un libro consegnato di persona, anche già fuori da tempo: resta scritto chi lo ha e quando scade.</p>
+      <div id="np-scelta">
+        <label>Libro<input id="np-cerca" type="search" placeholder="Titolo, autore o codice (L0123)" autocomplete="off" enterkeyhint="search"></label>
+        <ul class="trovati" id="np-trovati"></ul>
+      </div>
+      <div class="np-libro" id="np-libro" hidden></div>
+      <input type="hidden" name="id_libro">
+      <label>Chi lo prende (nome e cognome)<input name="nome" autocomplete="off" autocapitalize="words"></label>
+      <div class="due-pari">
+        <label>Telefono<input name="telefono" type="tel" inputmode="tel" autocomplete="off"></label>
+        <label>Consegnato il<input name="data_ritiro" type="date"></label>
+      </div>
+      <label>Email (facoltativa)<input name="email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="esito" id="esito-np" aria-live="polite"></p>
+      <div class="impostazioni-azioni">
+        <button class="link" type="button" id="annulla-np">Annulla</button>
+        <button class="bottone" type="submit">Registra il prestito</button>
+      </div>
+    </form>
     <div id="prestiti"></div>
   </section>
 
@@ -326,10 +357,8 @@ form{display:grid;gap:12px}
         <label>Anno<input name="anno" inputmode="numeric" maxlength="4" autocomplete="off"></label>
       </div>
       <label>Scaffale<select name="categoria"><option value="">Scegli lo scaffale…</option></select></label>
-      <div class="due solo-modifica">
-        <label>ISBN<input name="isbn_visibile" inputmode="numeric" autocomplete="off"></label>
-        <label>Stato<select name="stato"><option value="disponibile">disponibile</option><option value="prenotato">prenotato</option><option value="in prestito">in prestito</option></select></label>
-      </div>
+      <label class="solo-modifica">ISBN<input name="isbn_visibile" inputmode="numeric" autocomplete="off"></label>
+      <p class="stato-libro solo-modifica" id="stato-libro"></p>
       <label>Trama <textarea name="trama" rows="4"></textarea></label>
       <input type="hidden" name="isbn"><input type="hidden" name="copertina"><input type="hidden" name="collana"><input type="hidden" name="id"><input type="hidden" name="genere">
       <div class="azioni">
@@ -529,21 +558,32 @@ async function caricaPrestiti() {
   if (!r.ok) { esito.className = "esito errore"; esito.textContent = r.errore || "Non riesco a leggere i prestiti."; return; }
   esito.textContent = "";
   OGGI = r.oggi || OGGI;
-  disegnaPrestiti(r.aperti, r.chiusi);
+  disegnaPrestiti(r.aperti, r.chiusi, r.senza || []);
 }
 
-function disegnaPrestiti(aperti, chiusi) {
+let SENZA = [];   // libri segnati fuori nel catalogo ma senza un prestito aperto
+function disegnaPrestiti(aperti, chiusi, senza) {
+  SENZA = senza;
   const richiesti = aperti.filter(p => p.stato === "richiesto");
   const inCorso = aperti.filter(p => p.stato === "in prestito").sort((a, b) => String(a.scadenza).localeCompare(String(b.scadenza)));
   const scaduti = inCorso.filter(p => p.scadenza && p.scadenza < OGGI);
-  const n = richiesti.length + scaduti.length;
+  const n = richiesti.length + scaduti.length + senza.length;
   $("#n-prestiti").textContent = n; $("#n-prestiti").hidden = !n;
   const chi = p => `<div class="chi">${esc(p.nome)}${p.telefono ? ` · <a href="tel:${esc(p.telefono.replace(/\s+/g, ""))}">${esc(p.telefono)}</a>` : ""}${p.email ? ` · <a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ""}</div>`;
   const riga = (p, quando, azioni, cls = "") => `<div class="prestito-riga ${cls}" data-id="${esc(p.id_prestito)}">
       <div><div class="t">${esc(p.titolo)} <small style="color:var(--grigio);font-weight:400">${esc(p.id_libro)}</small></div>${chi(p)}${quando}</div>
       <div class="az">${azioni}</div></div>`;
   const b = (stato, testo, chiaro) => `<button class="bottone ${chiaro ? "chiaro" : ""}" type="button" data-stato="${stato}">${testo}</button>`;
-  let h = `<section class="gruppo"><h3>Da preparare <small>${richiesti.length}</small></h3>`;
+  let h = "";
+  if (senza.length) {
+    h += `<section class="gruppo"><h3>Senza prestito registrato <small>${senza.length}</small></h3>
+      <p class="vuoto">Sul sito risultano fuori, ma non è scritto chi li ha. Registra a chi sono andati, oppure rimettili disponibili.</p>` +
+      senza.map(l => `<div class="prestito-riga" data-libro="${esc(l.id_libro)}">
+        <div><div class="t">${esc(l.titolo)} <small style="color:var(--grigio);font-weight:400">${esc(l.id_libro)}</small></div>
+        ${l.autori ? `<div class="chi">${esc(l.autori)}</div>` : ""}<div class="quando scaduto">segnato «${esc(l.stato)}»</div></div>
+        <div class="az"><button class="bottone" type="button" data-registra>Registra a chi</button><button class="bottone chiaro" type="button" data-libera>È sullo scaffale</button></div></div>`).join("") + `</section>`;
+  }
+  h += `<section class="gruppo"><h3>Da preparare <small>${richiesti.length}</small></h3>`;
   h += richiesti.length ? richiesti.map(p => riga(p, `<div class="quando">richiesto il ${dataIt(p.data_richiesta)}</div>`, b("in prestito", "Consegnato") + b("annullato", "Annulla", true))).join("") : `<p class="vuoto">Nessuna richiesta in attesa.</p>`;
   h += `</section><section class="gruppo"><h3>In prestito <small>${inCorso.length}${scaduti.length ? `, ${scaduti.length} in ritardo` : ""}</small></h3>`;
   h += inCorso.length ? inCorso.map(p => {
@@ -554,12 +594,26 @@ function disegnaPrestiti(aperti, chiusi) {
   h += `</section>`;
   if (chiusi.length) {
     h += `<section class="gruppo"><h3>Chiusi di recente <small>${chiusi.length}</small></h3>` + chiusi.map(p =>
-      riga(p, `<div class="quando">${p.stato === "restituito" ? "restituito il " + dataIt(p.data_restituzione) : "annullato"}</div>`, b("in prestito", "Riapri", true), "chiuso")).join("") + `</section>`;
+      riga(p, `<div class="quando">${p.stato === "restituito" ? "restituito il " + dataIt(p.data_restituzione) : "annullato"}</div>`, b(p.stato === "annullato" ? "richiesto" : "in prestito", "Riapri", true), "chiuso")).join("") + `</section>`;
   }
   $("#prestiti").innerHTML = h;
 }
 
 $("#prestiti").addEventListener("click", async e => {
+  const reg = e.target.closest("button[data-registra]"), lib = e.target.closest("button[data-libera]");
+  if (reg || lib) {
+    const l = SENZA.find(x => x.id_libro === (reg || lib).closest(".prestito-riga").dataset.libro); if (!l) return;
+    if (reg) return apriNuovoPrestito({ id: l.id_libro, titolo: l.titolo, autori: l.autori });
+    if (!confirm(`«${l.titolo}» è sullo scaffale? Sul sito torna disponibile.`)) return;
+    const esito = $("#esito-prestiti");
+    lib.closest(".az").querySelectorAll("button").forEach(x => x.disabled = true);
+    const r = await invia({ azione: "liberaLibro", password: PASSWORD, id_libro: l.id_libro });
+    if (!r.ok) { esito.className = "esito errore"; esito.textContent = r.errore || "Non riesco a cambiare lo stato."; lib.closest(".az").querySelectorAll("button").forEach(x => x.disabled = false); return; }
+    const c = (CATALOGO || []).find(x => x.id === l.id_libro); if (c) c.stato = "disponibile";
+    await caricaPrestiti();
+    esito.className = "esito ok"; esito.textContent = `«${l.titolo}» è di nuovo disponibile.`;
+    return;
+  }
   const bt = e.target.closest("button[data-stato]"); if (!bt) return;
   const id = bt.closest(".prestito-riga").dataset.id;
   if (bt.dataset.stato === "annullato" && !confirm("Annullare questa richiesta? Il libro torna disponibile.")) return;
@@ -571,6 +625,66 @@ $("#prestiti").addEventListener("click", async e => {
   caricaPrestiti();
 });
 $("#ricarica-prestiti").addEventListener("click", caricaPrestiti);
+
+/* ---------- prestito fatto di persona ----------
+   La bibliotecaria sceglie il libro, scrive chi lo prende e da quando: nasce una riga in Prestiti già "in prestito". */
+const formNP = $("#form-prestito");
+const oggiLocale = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+function apriNuovoPrestito(l) {
+  formNP.reset(); $("#np-cerca").value = "";
+  $("#esito-np").className = "esito"; $("#esito-np").textContent = "";
+  formNP.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
+  formNP.data_ritiro.max = formNP.data_ritiro.value = oggiLocale();
+  formNP.hidden = false; $("#apri-np").hidden = true;
+  scegliLibroNP(l || null);
+  caricaCatalogo();
+  formNP.scrollIntoView({ block: "start", behavior: "smooth" });
+  setTimeout(() => (l ? formNP.nome : $("#np-cerca")).focus({ preventScroll: true }), 300);
+}
+function chiudiNuovoPrestito() { formNP.hidden = true; $("#apri-np").hidden = false; }
+function scegliLibroNP(l) {
+  formNP.id_libro.value = l ? l.id : "";
+  $("#np-scelta").hidden = !!l; $("#np-libro").hidden = !l;
+  $("#np-libro").innerHTML = l ? `<div><b>${esc(l.titolo)}</b> <small>${esc(l.id)}</small>${l.autori ? `<br><small>${esc(l.autori)}</small>` : ""}</div><button class="link" type="button" id="np-cambia">Cambia</button>` : "";
+  if (!l) cercaNP();
+}
+function cercaNP() {
+  const parole = normC($("#np-cerca").value.trim()).split(/\s+/).filter(Boolean);
+  if (!parole.length) { $("#np-trovati").innerHTML = ""; return; }
+  if (!CATALOGO) { $("#np-trovati").innerHTML = `<li><span>Carico il catalogo…</span></li>`; return; }
+  const r = CATALOGO.filter(l => parole.every(p => l._t.includes(p))).slice(0, 12);
+  $("#np-trovati").innerHTML = r.length ? r.map(rigaTrovato).join("") : `<li><span>Nessun libro trovato.</span></li>`;
+}
+$("#apri-np").addEventListener("click", () => apriNuovoPrestito(null));
+$("#annulla-np").addEventListener("click", chiudiNuovoPrestito);
+$("#np-cerca").addEventListener("input", cercaNP);
+$("#np-cerca").addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
+$("#np-trovati").addEventListener("click", e => {
+  const li = e.target.closest("li[data-id]"); if (!li) return;
+  scegliLibroNP(CATALOGO.find(x => x.id === li.dataset.id)); formNP.nome.focus();
+});
+$("#np-libro").addEventListener("click", e => { if (e.target.closest("#np-cambia")) { scegliLibroNP(null); $("#np-cerca").focus(); } });
+formNP.addEventListener("input", e => e.target.removeAttribute?.("aria-invalid"));
+formNP.addEventListener("submit", async e => {
+  e.preventDefault();
+  const esito = $("#esito-np");
+  const errore = (testo, campo) => { esito.className = "esito errore"; esito.textContent = testo; if (campo) { campo.setAttribute("aria-invalid", "true"); campo.focus(); } };
+  esito.className = "esito"; esito.textContent = "";
+  if (!formNP.id_libro.value) return errore("Scegli il libro.", $("#np-cerca"));
+  if (!formNP.nome.value.trim()) return errore("Scrivi il nome di chi prende il libro.", formNP.nome);
+  if (formNP.email.value.trim() && !formNP.email.checkValidity()) return errore("L'indirizzo email non sembra giusto.", formNP.email);
+  const dati = { azione: "nuovoPrestito", password: PASSWORD, id_libro: formNP.id_libro.value };
+  ["nome", "telefono", "email", "data_ritiro"].forEach(k => { dati[k] = formNP[k].value.trim(); });
+  const fine = inAttesa(formNP.querySelector('[type="submit"]'), "Registro…", esito);
+  const r = await invia(dati);
+  fine();
+  if (!r.ok) return errore(r.errore || "Non riesco a registrare il prestito: riprova.");
+  const c = (CATALOGO || []).find(x => x.id === dati.id_libro); if (c) c.stato = "in prestito";
+  chiudiNuovoPrestito();
+  await caricaPrestiti();
+  $("#esito-prestiti").className = "esito ok";
+  $("#esito-prestiti").textContent = `Prestito registrato a ${dati.nome}${r.scadenza ? ": scade il " + dataIt(r.scadenza) : ""}.`;
+});
 
 /* ---------- desideri ---------- */
 async function caricaDesideri() {
@@ -631,25 +745,29 @@ $("#prova-mail").addEventListener("click", () => salvaImpostazioni(true));
 /* ---------- modifica: ricerca nel catalogo ---------- */
 let CATALOGO = null;
 const normC = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-async function caricaCatalogo(forza) {
-  if (CATALOGO && !forza) return CATALOGO;
+// Si riscarica ogni volta che serve (scheda Modifica, nuovo prestito): così stati e libri appena aggiunti sono quelli veri.
+// Intanto resta in uso la copia di prima; se la rete non risponde, si tiene quella.
+async function caricaCatalogo() {
+  const primaVolta = !CATALOGO;
   try {
     const d = await fetch(API_URL + "?azione=catalogo", { cache: "no-store" }).then(r => r.json());
+    if (!d.ok) throw new Error(d.errore);
     CATALOGO = (d.libri || []).map(l => ({ ...l, _t: normC([l.id, l.titolo, l.autori, l.isbn].join(" ")) }));
-  } catch { CATALOGO = []; }
-  cercaNelCatalogo();
+  } catch { CATALOGO = CATALOGO || []; }
+  if (primaVolta || $("#cerca-cat").value.trim()) cercaNelCatalogo();   // senza ricerca in corso resta l'eventuale messaggio ("… aggiornato")
+  cercaNP();
   return CATALOGO;
 }
+const rigaTrovato = l => `<li data-id="${esc(l.id)}">
+      <div class="copertina" style="--c:${colore(l.categoria)}"><span class="t"></span><span class="a"></span>${l.copertina ? `<img src="${esc(l.copertina)}" alt="">` : ""}</div>
+      <div><b>${esc(l.titolo)}</b><span>${esc(l.autori || "")} · ${esc(l.categoria || "")} · ${esc(l.id)}${l.stato !== "disponibile" ? " · " + esc(l.stato) : ""}</span></div></li>`;
 function cercaNelCatalogo() {
   const q = normC($("#cerca-cat").value.trim());
   const parole = q.split(/\s+/).filter(Boolean);
   if (!CATALOGO) { $("#trovati").innerHTML = `<li><span>Carico il catalogo…</span></li>`; return; }
   if (!parole.length) { $("#trovati").innerHTML = ""; return; }
   const r = CATALOGO.filter(l => parole.every(p => l._t.includes(p))).slice(0, 30);
-  $("#trovati").innerHTML = r.length ? r.map(l => `<li data-id="${esc(l.id)}">
-      <div class="copertina" style="--c:${colore(l.categoria)}"><span class="t"></span><span class="a"></span>${l.copertina ? `<img src="${esc(l.copertina)}" alt="">` : ""}</div>
-      <div><b>${esc(l.titolo)}</b><span>${esc(l.autori || "")} · ${esc(l.categoria || "")} · ${esc(l.id)}${l.stato !== "disponibile" ? " · " + esc(l.stato) : ""}</span></div></li>`).join("")
-    : `<li><span>Nessun libro trovato.</span></li>`;
+  $("#trovati").innerHTML = r.length ? r.map(rigaTrovato).join("") : `<li><span>Nessun libro trovato.</span></li>`;
 }
 $("#cerca-cat").addEventListener("input", cercaNelCatalogo);
 $("#trovati").addEventListener("click", e => { const li = e.target.closest("li[data-id]"); if (li) apriModifica(li.dataset.id); });
@@ -663,7 +781,10 @@ function apriModifica(id) {
   $("#salva").textContent = "Salva le modifiche";
   for (const k of ["id", "isbn", "titolo", "autori", "editore", "anno", "categoria", "trama", "copertina", "collana", "genere"]) libro[k].value = l[k] || "";
   libro.isbn_visibile.value = l.isbn || "";
-  libro.stato.value = l.stato || "disponibile";
+  // lo stato non si cambia a mano: lo decidono i prestiti
+  $("#stato-libro").innerHTML = l.stato && l.stato !== "disponibile"
+    ? `Stato: <b>${esc(l.stato)}</b>. Si cambia dalla scheda <button class="link" type="button" data-vai-prestiti>Prestiti</button>.`
+    : `Stato: <b>disponibile</b>. <button class="link" type="button" data-presta>Registra un prestito</button>`;
   disegnaAnteprima();
   vaiAScheda("modifica-scheda");
   $("#inserimento").scrollIntoView({ block: "start", behavior: "smooth" });
@@ -676,6 +797,13 @@ function esciDaModifica() {
   svuotaLibro();
 }
 $("#annulla-modifica").addEventListener("click", () => { esciDaModifica(); vaiAScheda("modifica"); });
+$("#stato-libro").addEventListener("click", e => {
+  const presta = e.target.closest("[data-presta]");
+  if (!presta && !e.target.closest("[data-vai-prestiti]")) return;
+  const l = presta && { id: libro.id.value, titolo: libro.titolo.value, autori: libro.autori.value };
+  esciDaModifica(); vaiAScheda("prestiti");
+  if (l) apriNuovoPrestito(l);
+});
 $("#rimuovi").addEventListener("click", async () => {
   const id = libro.id.value; if (!id) return;
   const motivo = prompt(`Rimuovere «${libro.titolo.value}» dal catalogo? Resta nel foglio Rimossi. Motivo (facoltativo):`);
@@ -1137,7 +1265,7 @@ async function salva(forza) {
   }
   const modifica = !!libro.id.value;
   if (modifica) libro.isbn.value = libro.isbn_visibile.value;
-  const dati = modifica ? { azione: "modificaLibro", password: PASSWORD, id: libro.id.value, stato: libro.stato.value } : { azione: "aggiungiLibro", password: PASSWORD, forza: !!forza };
+  const dati = modifica ? { azione: "modificaLibro", password: PASSWORD, id: libro.id.value } : { azione: "aggiungiLibro", password: PASSWORD, forza: !!forza };
   for (const k of ["isbn", "titolo", "autori", "editore", "anno", "categoria", "trama", "copertina", "collana", "genere"]) dati[k] = libro[k].value.trim();
   if (dati.copertina.startsWith("data:")) dati.copertina = "";
   if (dati.copertina.includes("default=false")) dati.copertina = dati.copertina.replace(/[?&]default=false/, "");   // l'immagine è stata verificata nell'anteprima
@@ -1148,7 +1276,8 @@ async function salva(forza) {
 
   if (r.ok && modifica) {
     const i = (CATALOGO || []).findIndex(x => x.id === dati.id);
-    if (i >= 0) CATALOGO[i] = { ...CATALOGO[i], ...dati, _t: normC([dati.id, dati.titolo, dati.autori, dati.isbn].join(" ")) };
+    const { password, azione, rid, ...campi } = dati;
+    if (i >= 0) CATALOGO[i] = { ...CATALOGO[i], ...campi, _t: normC([dati.id, dati.titolo, dati.autori, dati.isbn].join(" ")) };
     esciDaModifica(); vaiAScheda("modifica");
     $("#trovati").innerHTML = `<li><span>«${esc(dati.titolo)}» aggiornato.</span></li>`;
     $("#cerca-cat").value = "";
