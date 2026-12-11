@@ -46,7 +46,7 @@ biblioteca/
 - `anteprima-biblioteca.html` è la stessa pagina con le immagini incorporate, da aprire al volo senza server. Non va nel repo.
 - Il codice in `apps-script/` si incolla nell'editor Apps Script.
 
-Stile: quello della biblioteca del Circolo (rosa carta, disegno a china del libro fiorito, titoli in Patrick Hand) con il rosso del logo Aurora; testo in Atkinson Hyperlegible. Senza immagine, la copertina è disegnata con il colore dello scaffale (`COLORI_SCAFFALE`).
+Stile: quello dell'identità ARCIBile su Instagram (carta beige, marrone e verde oliva; titoli in Cormorant Garamond corsivo, che richiama la scritta del marchio); testo in Atkinson Hyperlegible. Il rosso resta solo nel logo Aurora; scadenze ed errori usano un rosso mattone. Senza immagine, la copertina è disegnata con il colore dello scaffale (`COLORI_SCAFFALE`).
 
 ## Google Sheet
 

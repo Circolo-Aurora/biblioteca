@@ -1,51 +1,51 @@
 /* Stile comune delle guide: aiuto.html (nell'app), guida della bibliotecaria, locandina.
-   Stessi colori e caratteri del catalogo; con @media print diventano i PDF in A4. */
+   Stessi colori e caratteri del catalogo (beige, marrone e verde oliva dell'identità ARCIBile); con @media print diventano i PDF in A4. */
 :root{
-  --rosa:#f3e5e3; --rosa-scuro:#e8d3d0; --pagina:#fffaf8; --inchiostro:#2e2624; --grigio:#6f6360;
-  --rosso:#df2f3a; --verde:#2c7a55; --ambra:#a86a12;
-  --mano:'Patrick Hand','Comic Neue',cursive;
+  --carta:#f1e7d4; --carta-scura:#dccdb0; --pagina:#fffaf0; --inchiostro:#33291c; --grigio:#655640; --marrone:#6f4a1d; --oliva:#47512b; --bordo:#8c7550;
+  --rosso:#a8321f; --verde:#47512b; --ambra:#8a5a12;
+  --titoli:'Cormorant Garamond',Georgia,'Times New Roman',serif;
   --testo:'Atkinson Hyperlegible',system-ui,sans-serif;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--rosa);color:var(--inchiostro);font:400 1rem/1.55 var(--testo)}
+body{margin:0;background:var(--carta);color:var(--inchiostro);font:400 1rem/1.55 var(--testo)}
 img{max-width:100%;display:block}
 a{color:var(--inchiostro)}
 [hidden]{display:none !important}
 .contenitore{max-width:820px;margin:0 auto;padding:0 16px}
 
 /* intestazione */
-.testata{position:sticky;top:0;z-index:10;background:var(--rosa);border-bottom:1.5px solid var(--rosa-scuro)}
+.testata{position:sticky;top:0;z-index:10;background:var(--carta);border-bottom:1.5px solid var(--carta-scura)}
 .testata .contenitore{display:flex;align-items:center;gap:12px;height:62px}
 .testata img{height:42px;width:auto}
-.testata .titolo{font:400 1.45rem/1 var(--mano);margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.testata .torna{font:400 1.1rem/1 var(--mano);white-space:nowrap}
+.testata .titolo{font:italic 700 1.71rem/1 var(--titoli);margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.testata .torna{font:italic 700 1.3rem/1 var(--titoli);white-space:nowrap}
 
 main{padding:20px 0 48px}
-h1{font:400 2.3rem/1.05 var(--mano);margin:4px 0 8px}
-h2{font:400 1.75rem/1.1 var(--mano);margin:0 0 8px;scroll-margin-top:76px}
-h3{font:400 1.3rem/1.15 var(--mano);margin:16px 0 4px}
+h1{font:italic 700 2.71rem/1.05 var(--titoli);margin:4px 0 8px;color:var(--marrone)}
+h2{font:italic 700 2.06rem/1.1 var(--titoli);margin:0 0 8px;scroll-margin-top:76px;color:var(--marrone)}
+h3{font:italic 700 1.53rem/1.15 var(--titoli);margin:16px 0 4px;color:var(--oliva)}
 p{margin:0 0 10px}
 .attacco{font-size:1.08rem;max-width:60ch}
 .indice{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 6px;padding:0;list-style:none}
-.indice a{display:inline-block;border:1.5px solid var(--inchiostro);border-radius:8px;padding:3px 10px 4px;font:400 1.08rem/1.2 var(--mano);text-decoration:none;background:var(--pagina)}
+.indice a{display:inline-block;border:1.5px solid var(--bordo);border-radius:8px;padding:3px 10px 4px;font:italic 700 1.27rem/1.2 var(--titoli);text-decoration:none;background:var(--pagina)}
 
 /* sezioni: testo e, accanto, la schermata del telefono */
-.sezione{margin:22px 0 0;padding:18px 0 0;border-top:1.5px solid var(--rosa-scuro);display:grid;gap:14px}
+.sezione{margin:22px 0 0;padding:18px 0 0;border-top:1.5px solid var(--carta-scura);display:grid;gap:14px}
 .sezione.con-foto{grid-template-columns:minmax(0,1fr)}
 @media (min-width:640px){.sezione.con-foto{grid-template-columns:minmax(0,1fr) 210px;align-items:start}}
 .telefono{margin:0;justify-self:center;width:210px;max-width:70vw}
-.telefono img{border:1.5px solid var(--inchiostro);border-radius:18px;box-shadow:3px 4px 0 var(--rosa-scuro);background:#fff}
+.telefono img{border:1.5px solid var(--bordo);border-radius:18px;box-shadow:0 2px 7px rgba(51,41,28,.22);background:#fff}
 .telefono figcaption{font-size:.84rem;color:var(--grigio);text-align:center;margin-top:6px}
 ol.passi,ul.punti{margin:0 0 10px;padding-left:1.4em}
 ol.passi li,ul.punti li{margin:0 0 6px}
-ol.passi li::marker{font:400 1.15rem var(--mano);color:var(--rosso)}
+ol.passi li::marker{font:italic 700 1.36rem var(--titoli);color:var(--rosso)}
 .due-colonne{display:grid;gap:14px}
 @media (min-width:640px){.due-colonne{grid-template-columns:1fr 1fr}}
-.riquadro{background:var(--pagina);border:1.5px solid var(--inchiostro);border-radius:14px;padding:12px 14px 6px;box-shadow:3px 4px 0 var(--rosa-scuro)}
+.riquadro{background:var(--pagina);border:1.5px solid var(--bordo);border-radius:14px;padding:12px 14px 6px;box-shadow:0 2px 7px rgba(51,41,28,.22)}
 .riquadro h3{margin-top:0}
 .nota{background:var(--pagina);border-left:4px solid var(--rosso);padding:8px 12px;border-radius:0 8px 8px 0;font-size:.95rem;margin:4px 0 10px}
-.tasto{display:inline-block;border:1.3px solid var(--inchiostro);border-radius:6px;padding:0 6px;font-size:.88em;background:var(--pagina);white-space:nowrap;line-height:1.5}
+.tasto{display:inline-block;border:1.3px solid var(--bordo);border-radius:6px;padding:0 6px;font-size:.88em;background:var(--pagina);white-space:nowrap;line-height:1.5}
 .stato{display:inline-flex;align-items:center;gap:6px;font-weight:700}
 .stato::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
 .stato.disp{color:var(--verde)} .stato.pren{color:var(--ambra)} .stato.fuori{color:var(--grigio)}
@@ -53,15 +53,15 @@ dl.stati{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0 1
 dl.stati dd{margin:0}
 
 /* domande frequenti */
-.domande details{border-top:1px solid var(--rosa-scuro);padding:10px 0}
-.domande details:last-child{border-bottom:1px solid var(--rosa-scuro)}
+.domande details{border-top:1px solid var(--carta-scura);padding:10px 0}
+.domande details:last-child{border-bottom:1px solid var(--carta-scura)}
 .domande summary{cursor:pointer;font-weight:700;list-style:none;display:flex;gap:10px;align-items:baseline}
 .domande summary::-webkit-details-marker{display:none}
-.domande summary::before{content:"+";font:400 1.4rem/1 var(--mano);color:var(--rosso);width:14px;flex:none}
+.domande summary::before{content:"+";font:italic 700 1.65rem/1 var(--titoli);color:var(--rosso);width:14px;flex:none}
 .domande details[open] summary::before{content:"–"}
 .domande details p{margin:6px 0 0 24px}
 
-.piede{border-top:1.5px solid var(--rosa-scuro);padding:18px 0 28px;font-size:.92rem;color:var(--grigio)}
+.piede{border-top:1.5px solid var(--carta-scura);padding:18px 0 28px;font-size:.92rem;color:var(--grigio)}
 .piede .contenitore{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center}
 .solo-stampa{display:none}
 
