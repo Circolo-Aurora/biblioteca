@@ -796,6 +796,101 @@ function importaCopertine() {
   console.log(msg); log_("copertine", "", "importa: " + msg);
 }
 
+// Tanti libri in una volta (es. l'elenco dei libri di un socio, preparato con strumenti/pulisci_mylibrary.py).
+// Tab "Importa libri" con le intestazioni del tab Libri: serve "titolo"; facoltative "isbn", "autori", "editore",
+// "anno", "categoria", "genere", "collana", "trama", "copertina", "proprietario", "dove". Le altre colonne sono ignorate.
+// Per ogni riga assegna l'id, mette lo stato "disponibile" e scrive nella colonna "esito" del tab Importa libri
+// l'id assegnato, oppure perché la riga è stata saltata: le righe con l'esito non si ricaricano, quindi dopo aver
+// corretto quelle saltate (cancellando il loro esito) si può rieseguire senza creare doppioni.
+// Doppione = stesso ISBN (o, senza ISBN, stesso titolo e stessi autori) e stesso proprietario.
+// Le categorie che mancano nel tab Config vengono aggiunte in fondo. Alla fine parte da sola la ricerca delle
+// copertine (cercaCopertine), che si segue nel tab Log.
+function importaLibri() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Il foglio è occupato: riprova tra qualche secondo.");
+  let aggiunti = 0, saltati = 0;
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const imp = tab_("Importa libri");
+    const dati = imp.getDataRange().getValues();
+    const testaImp = dati.shift().map(h => String(h).trim());
+    if (testaImp.indexOf("titolo") < 0) throw new Error("Nel tab Importa libri manca la colonna titolo.");
+    let cEsito = testaImp.indexOf("esito") + 1;
+    if (!cEsito) { cEsito = testaImp.length + 1; imp.getRange(1, cEsito).setValue("esito").setFontWeight("bold"); }
+    const righe = dati.map(r => { const o = {}; testaImp.forEach((h, i) => { if (h) o[h] = r[i]; }); return o; });
+
+    const libri = tab_("Libri");
+    const testa = libri.getRange(1, 1, 1, libri.getLastColumn()).getValues()[0].map(h => String(h).trim());
+    const esistenti = leggiTab_("Libri").filter(l => String(l.titolo || "").trim());
+    const daFare = righe.map((r, i) => ({ r: r, i: i })).filter(x => String(x.r.titolo || "").trim() && !String(x.r.esito || "").trim());
+    if (!daFare.length) { console.log("Nel tab Importa libri non ci sono righe nuove (quelle con l'esito sono già state lavorate)."); return; }
+
+    // controlli che fermano tutto prima di scrivere: soci sconosciuti, colonne mancanti
+    const soci = daFare.map(x => pulisci_(x.r.proprietario, 80)).filter((p, i, a) => p && a.indexOf(p) === i);
+    if (soci.length) {
+      if (testa.indexOf("proprietario") < 0) throw new Error("Nel tab Libri manca la colonna proprietario: aggiorna lo script ed esegui setup.");
+      const noti = leggiTab_("Persone").map(p => String(p.nome_pubblico || "").trim());
+      const ignoti = soci.filter(p => noti.indexOf(p) < 0);
+      if (ignoti.length) throw new Error("Soci non trovati nel tab Persone (colonna nome_pubblico): " + ignoti.join(", ") + ". Aggiungili dall'area riservata o correggi la colonna proprietario.");
+    }
+
+    // categorie nuove → in fondo al tab Config (la colonna categoria del tab Libri accetta solo quelle)
+    const cfg = tab_("Config"), categorie = categorie_();
+    const nuoveCat = daFare.map(x => pulisci_(x.r.categoria, 100)).filter((c, i, a) => c && categorie.indexOf(c) < 0 && a.indexOf(c) === i);
+    if (nuoveCat.length) { cfg.getRange(cfg.getLastRow() + 1, 1, nuoveCat.length, 1).setValues(nuoveCat.map(c => [c])); SpreadsheetApp.flush(); }
+
+    const chiave = (isbn, titolo, autori, prop) => (isbn || norm_(titolo + " " + autori)) + "|" + String(prop || "").trim();
+    const visti = {};
+    esistenti.forEach(l => { visti[chiave(normalizzaIsbn_(l.isbn), l.titolo, l.autori, l.proprietario)] = String(l.id); });
+
+    let numero = Number(prossimoId_(esistenti).slice(1));
+    const oggi = new Date(), nuove = [], esiti = righe.map(r => [r.esito === undefined ? "" : r.esito]);
+    daFare.forEach(x => {
+      const r = x.r, note = [];
+      const titolo = pulisci_(r.titolo, 300), autori = pulisci_(r.autori, 300), prop = pulisci_(r.proprietario, 80);
+      let isbn = "";
+      if (String(r.isbn || "").trim()) { isbn = normalizzaIsbn_(r.isbn); if (!isbn) note.push("ISBN non valido, lasciato vuoto"); }
+      const k = chiave(isbn, titolo, autori, prop);
+      if (visti[k]) { esiti[x.i][0] = "saltato: già in catalogo (" + visti[k] + ")"; saltati++; return; }
+      const categoria = pulisci_(r.categoria, 100);
+      if (!categoria && categorie.length) { esiti[x.i][0] = "saltato: manca la categoria"; saltati++; return; }
+      const id = "L" + String(numero++).padStart(4, "0");
+      visti[k] = id;
+      const o = {
+        id: id, isbn: isbn, titolo: titolo, autori: autori,
+        editore: pulisci_(r.editore, 150), anno: pulisci_(r.anno, 10), categoria: categoria,
+        copertina: /^https:\/\//.test(String(r.copertina || "")) ? pulisci_(r.copertina, 500) : "",
+        trama: pulisci_(r.trama, 3000), stato: "disponibile", data_inserimento: oggi,
+        collana: pulisci_(r.collana, 150), genere: pulisci_(r.genere, 150),
+        proprietario: prop, dove: prop ? (String(r.dove).trim() === "in biblioteca" ? "in biblioteca" : "a casa") : ""
+      };
+      nuove.push(testa.map(h => o[h] === undefined ? "" : o[h]));
+      esiti[x.i][0] = id + (note.length ? " (" + note.join("; ") + ")" : "");
+      aggiunti++;
+    });
+
+    if (nuove.length) {
+      const prima = libri.getLastRow() + 1;
+      if (prima + nuove.length - 1 > libri.getMaxRows()) libri.insertRowsAfter(libri.getMaxRows(), prima + nuove.length - 1 - libri.getMaxRows());
+      libri.getRange(prima, testa.indexOf("isbn") + 1, nuove.length, 1).setNumberFormat("@");   // l'ISBN resta testo
+      libri.getRange(prima, 1, nuove.length, testa.length).setValues(nuove);
+    }
+    imp.getRange(2, cEsito, esiti.length, 1).setValues(esiti);
+    cacheSvuota_("catalogo");
+    const msg = aggiunti + " libri aggiunti, " + saltati + " saltati (vedi la colonna esito del tab Importa libri)." +
+      (nuoveCat.length ? " Categorie aggiunte al tab Config: " + nuoveCat.join(", ") + "." : "");
+    console.log(msg); log_("importaLibri", "", msg);
+  } finally {
+    lock.releaseLock();
+  }
+  // le copertine: parte tra un minuto e va avanti da sola (vedi cercaCopertine)
+  if (aggiunti) {
+    PropertiesService.getScriptProperties().setProperty("COPERTINE_RIPRESE", "0");
+    riprogramma_("cercaCopertine", 1);
+    console.log("Tra un minuto parte la ricerca delle copertine: si segue nel tab Log (righe \"copertine\").");
+  }
+}
+
 // Cancella il segno "già cercato" dei libri ancora senza copertina, così cercaCopertine li riprova
 // (utile dopo aver corretto titoli/autori nel foglio o aggiunto la chiave di Google Books).
 function riprovaCopertine() {

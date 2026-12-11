@@ -39,6 +39,8 @@ biblioteca/
 │   └── icone/              icone delle app, favicon, apple-touch-icon
 ├── apps-script/
 │   └── Code.gs             copia versionata del codice Apps Script
+├── strumenti/
+│   └── pulisci_mylibrary.py  ripulisce un export di «My Library» per importaLibri
 └── README.md
 ```
 
@@ -162,6 +164,14 @@ Corrispondenza: tutte le parole significative del nostro titolo (prima di `:` o 
 `collane.json` contiene elenchi di volumi (titolo, autori, ISBN, anno) per le serie che non riportano l'ISBN sul libro, come la *Biblioteca dei ragazzi* (Poligrafici Editoriale, allegata ai quotidiani QN, 2002-2003; 42 titoli ricostruiti dai cataloghi dei librai). Nell'area riservata, "Aggiungi da una collana" mostra i titoli in ordine alfabetico con la ✓ su quelli già in catalogo: scelto il volume, la scheda si compila, si cerca una copertina e altrimenti si fotografa. Lo scaffale scelto resta impostato per il libro successivo. Per aggiungere una collana basta un nuovo oggetto nel file.
 
 Il tab Libri ha la colonna `collana` (mostrata nella scheda del catalogo e usata dalla ricerca); `setup` la aggiunge in fondo ai fogli creati prima.
+
+## Importare tanti libri in una volta
+
+Per gli elenchi che arrivano già fatti (es. i libri che un socio mette a disposizione, esportati dall'app «My Library»):
+
+1. `python3 strumenti/pulisci_mylibrary.py export.xlsx pulito.xlsx --proprietario "Nome C."` ripulisce l'export (autori da «Cognome, Nome» a «Nome Cognome», ISBN-10 → 13, codici che non sono ISBN tolti, «Ediz. illustrata» e simili via dai titoli, editori corretti, etichette libere → `categoria` + `genere`) e scrive un file con il solo foglio `Importa libri`. La colonna `da_controllare` dice cosa è stato toccato o resta dubbio. Senza `--proprietario` i libri sono della biblioteca.
+2. Nel Google Sheet: File → Importa → Carica → «Inserisci nuovi fogli».
+3. Dall'editor Apps Script eseguire `importaLibri`: assegna gli id, salta i doppioni (stesso ISBN, o stesso titolo e autori, e stesso proprietario), aggiunge al tab `Config` le categorie che mancano, scrive nella colonna `esito` l'id o il motivo per cui la riga è stata saltata, e fa partire da sola `cercaCopertine`. Si può rieseguire: le righe con l'esito non vengono ricaricate. Il proprietario deve esistere nel tab `Persone`.
 
 ## App installabili
 
