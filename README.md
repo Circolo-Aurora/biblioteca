@@ -71,6 +71,14 @@ Una copia per titolo: la disponibilità è un campo del libro.
 | `collana` · `genere` · `copie` | facoltative |
 | `copertina_cercata` | scritta da `cercaCopertine`: cosa ha già provato (`isbn+titolo …` / `titolo …`); svuotarla per riprovare |
 | `isbn_trovato` | ISBN dell'edizione da cui viene la copertina trovata per titolo (non è l'ISBN della copia fisica) |
+| `proprietario` | vuoto = libro della biblioteca; altrimenti il nome pubblico del socio che lo presta (es. `Massimo S.`, menu a tendina dal tab `Persone`) |
+| `dove` | solo per i libri dei soci: `a casa` · `in biblioteca` |
+
+Per i libri dei soci `stato` può valere anche `in pausa` (il socio per ora non lo presta) e `categoria` vale come genere.
+
+### `Persone`
+I soci che prestano i propri libri tramite la biblioteca: `nome_pubblico` · `nome` · `cognome` · `email` · `telefono` · `chiave` · `note` · `data`.
+`nome_pubblico` (nome e iniziale del cognome, «Massimo S.») è l'unico dato che va sul sito e fa da identificativo: lo compone lo script e, se c'è già un socio con lo stesso, allunga il cognome quanto basta («Massimo Se.»). I contatti restano in questo tab e nell'area riservata. Se si corregge nome o cognome dall'area riservata, il nome pubblico si aggiorna anche sui libri; a mano nel foglio no.
 
 ### `Preferiti`
 `chiave` · `id_libro` · `data`: i libri salvati con il cuore, legati alla chiave personale (vedi area personale).
@@ -114,7 +122,10 @@ Elenco delle categorie/scaffali (usato per la convalida e restituito al frontend
 | `impostazioni` | POST | `password`, facoltativi `salva` + `EMAIL_BIBLIOTECARIA, EMAIL_RISPOSTE, ORARI_RITIRO`, `prova` | legge/salva le impostazioni (proprietà dello script); con `prova` manda una mail di prova agli avvisi; restituisce anche account mittente e mail rimaste oggi |
 | `nuovoPrestito` | POST | `password, id_libro, nome`, facoltativi `telefono, email, data_ritiro` (AAAA-MM-GG) | prestito fatto di persona: riga in Prestiti già `in prestito` con scadenza, libro → `in prestito`; rifiutato se il libro ha già un prestito aperto |
 | `liberaLibro` | POST | `password, id_libro` | libro segnato fuori senza prestito aperto → `disponibile` |
-| `aggiungiLibro` | POST | `password` + campi libro | `id` assegnato |
+| `aggiungiLibro` | POST | `password` + campi libro, facoltativi `proprietario` (nome pubblico di un socio) e `dove` | `id` assegnato; il controllo dei doppioni per ISBN vale tra libri dello stesso proprietario |
+| `persone` | POST | `password` | i soci con contatti e numero di libri |
+| `salvaPersona` | POST | `password, nome, cognome`, almeno uno tra `telefono` e `email`, `note`; con `nome_pubblico` corregge un socio esistente | `nome_pubblico` assegnato e l'elenco aggiornato |
+| `spostaLibro` | POST | `password, id_libro, dove` | libro di un socio: `in biblioteca` quando lo porta, `a casa` quando lo riprende (rifiutato con un prestito aperto) |
 
 Note tecniche:
 - I POST si inviano come testo (JSON senza `Content-Type: application/json`), per evitare il preflight CORS che Apps Script non gestisce. Ogni POST ha un codice `rid`: la risposta resta in cache 6 ore e la pagina la può richiedere con `esito` (stesso schema delle prenotazioni della sagra).
@@ -189,6 +200,20 @@ Il sito si installa come app dal telefono: su Android Chrome propone "Installa a
 - Alla restituzione: compilata `data_restituzione`, prestito → `restituito`, libro → `disponibile`.
 
 La bibliotecaria cambia solo la colonna `stato` del tab Prestiti: il trigger `onEdit` aggiorna lo stato del libro in Libri e compila `data_ritiro` / `data_restituzione` con la data del giorno. `richiesto` → libro prenotato; `in prestito` → in prestito; `restituito` / `annullato` → disponibile.
+
+## Libri dei soci del circolo
+
+I soci possono mettere a disposizione i libri di casa propria: restano loro, ma si chiedono e si ritirano tramite la biblioteca (nessuno scambio diretto, i contatti del socio non compaiono sul sito). Stesse regole degli altri: due mesi dal ritiro.
+
+1. La bibliotecaria inserisce il libro dalla scheda Aggiungi scegliendo "Di chi è il libro" (o "+ Nuovo socio…"). Il socio resta impostato per il libro successivo.
+2. Sul sito il libro ha l'etichetta "Soci", sta nello scaffale del suo genere e nello scaffale "Dai soci del circolo"; nella scheda, al posto della mappa, "Lo presta Massimo S., socio del circolo" e dove si trova.
+3. Alla richiesta, la mail alla bibliotecaria riporta il socio, i suoi contatti e se il libro è a casa sua: lo avvisa lei. Quando il socio lo porta: "È arrivato" nella scheda Prestiti. Poi Consegnato / Restituito come sempre.
+4. Restituito, il libro resta `in biblioteca` e disponibile: compare in "Libri dei soci in biblioteca" finché il socio non lo riprende ("Ripreso dal socio").
+5. Dalla scheda Modifica: cambiare proprietario o luogo, mettere "In pausa". I dati dei soci si correggono in fondo alle Impostazioni.
+
+Prossimi passi: mail automatica al socio con la bibliotecaria in copia; inserimento dei libri direttamente da parte dei soci, con approvazione; "i libri che presto" nell'area personale.
+
+Dopo aver aggiornato lo script va rieseguito `setup` (crea il tab `Persone` e le colonne nuove) prima di pubblicare la nuova versione.
 
 ## Fasi
 

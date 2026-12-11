@@ -133,6 +133,8 @@ button,input,select{font:inherit;color:inherit}
 .copertina img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--pagina)}
 /* libro non disponibile: copertina velata e fascia in basso */
 .copertina.occupato::after{content:"";position:absolute;inset:0;background:rgba(241,231,212,.55)}
+/* libro di un socio: etichetta in alto */
+.copertina .socio{position:absolute;z-index:1;top:0;right:0;background:var(--oliva);color:var(--pagina);font:700 .62rem/1 var(--testo);letter-spacing:.03em;text-transform:uppercase;padding:4px 6px 4px 7px;border-radius:0 0 0 7px}
 .copertina .fascia{position:absolute;z-index:1;left:0;right:0;bottom:0;background:var(--inchiostro);color:var(--pagina);font:700 .7rem/1 var(--testo);padding:6px 4px;text-align:center}
 
 .miei-gruppo{margin:14px 0 0}
@@ -184,7 +186,7 @@ dialog::backdrop{background:rgba(51,41,28,.45)}
 .stato::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
 .stato.disponibile{color:var(--verde)}
 .stato.prenotato{color:var(--ambra)}
-.stato.in-prestito{color:var(--grigio)}
+.stato.in-prestito,.stato.in-pausa{color:var(--grigio)}
 .trama{margin:18px 0 0;max-width:62ch}
 .cuore{display:inline-flex;align-items:center;gap:8px;margin:12px 0 0;padding:9px 14px 9px 10px;border:1.5px solid var(--bordo);border-radius:999px;background:var(--pagina);color:var(--inchiostro);font:400 1rem/1 var(--testo);white-space:nowrap;cursor:pointer}
 .cuore svg{width:20px;height:20px;fill:none;stroke:var(--rosso);stroke-width:2.2;stroke-linejoin:round;transition:transform .15s}
@@ -194,6 +196,8 @@ dialog::backdrop{background:rgba(51,41,28,.45)}
 
 .dove{margin:22px 0 0;padding:14px 14px 16px;background:var(--carta);border-radius:12px}
 .dove h3{font:italic 700 1.71rem/1.1 var(--titoli);margin:0 0 10px}
+.dove.soci h3{margin-bottom:4px}
+.dove.soci p{margin:0;max-width:56ch}
 .mappa{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;border:2px solid var(--bordo);border-radius:4px;padding:4px;background:var(--pagina)}
 @media (min-width:640px){.mappa{grid-template-columns:repeat(4,1fr)}}
 /* mappa fisica: una colonna per scaffalatura, i ripiani dall'alto in basso */
@@ -389,9 +393,9 @@ const PROVA = {
       trama:"Un aviatore precipitato nel deserto incontra un bambino arrivato da un piccolissimo pianeta." },
     { id:"L0006", titolo:"Harry Potter e la pietra filosofale", autori:"J.K. Rowling", editore:"Salani", anno:"2014", categoria:"Fantasy e avventura", stato:"in prestito", data_inserimento:"2026-09-12",
       trama:"Il giorno del suo undicesimo compleanno Harry scopre di essere un mago." },
-    { id:"L0007", titolo:"La storia infinita", autori:"Michael Ende", editore:"Longanesi", anno:"2018", categoria:"Fantasy e avventura", stato:"disponibile", data_inserimento:"2026-09-20",
+    { id:"L0007", titolo:"La storia infinita", autori:"Michael Ende", editore:"Longanesi", anno:"2018", categoria:"Fantasy e avventura", stato:"disponibile", data_inserimento:"2026-09-20", proprietario:"Massimo S.", dove:"a casa",
       trama:"Bastiano ruba un libro e, leggendolo, si accorge che il regno di Fantàsia ha bisogno di lui." },
-    { id:"L0008", titolo:"Momo", autori:"Michael Ende", editore:"Longanesi", anno:"2019", categoria:"Fantasy e avventura", stato:"disponibile", data_inserimento:"2026-09-20",
+    { id:"L0008", titolo:"Momo", autori:"Michael Ende", editore:"Longanesi", anno:"2019", categoria:"Fantasy e avventura", stato:"disponibile", data_inserimento:"2026-09-20", proprietario:"Massimo S.", dove:"a casa",
       trama:"Una bambina che sa ascoltare sfida gli Uomini Grigi, che rubano il tempo alle persone." },
     { id:"L0009", titolo:"Matilde", autori:"Roald Dahl", editore:"Salani", anno:"2016", categoria:"Narrativa ragazzi", stato:"disponibile", data_inserimento:"2026-09-15",
       trama:"Matilde legge tutto, è un genio e ha due genitori che non se ne accorgono. E poi c'è la preside." },
@@ -434,7 +438,12 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const chiaveTitolo = t => norm(t).replace(/^(il|lo|la|i|gli|le|un|uno|una)\s+|^(l|un)'\s*/, "");   // ignora l'articolo iniziale
-const ETICHETTA_STATO = { "disponibile":"Disponibile", "prenotato":"Prenotato", "in prestito":"In prestito" };
+const ETICHETTA_STATO = { "disponibile":"Disponibile", "prenotato":"Prenotato", "in prestito":"In prestito", "in pausa":"Non disponibile ora" };
+// Libri dei soci: hanno un "proprietario" (es. "Massimo S.") e passano dalla biblioteca per il prestito.
+// Nel catalogo fanno anche da scaffale a sé, con questo nome.
+const SOCI = "Dai soci del circolo";
+const scaffali = () => LIBRI.some(l => l.proprietario) ? [...CATEGORIE, SOCI] : CATEGORIE;
+const nelloScaffale = (l, cat) => cat === SOCI ? !!l.proprietario : l.categoria === cat;
 const classeStato = s => String(s || "").replace(" ", "-");
 
 let LIBRI = [], CATEGORIE = [];
@@ -452,6 +461,7 @@ function copertina(l, conFascia) {
   return `<div class="copertina ${occupato ? "occupato" : ""}" style="--c:${colore(l.categoria)}" aria-hidden="true">
     <span class="t">${esc(l.titolo)}</span><span class="a">${esc(l.autori)}</span>
     ${l.copertina ? `<img src="${esc(l.copertina)}" alt="" loading="lazy">` : ""}
+    ${conFascia && l.proprietario ? `<span class="socio">Soci</span>` : ""}
     ${occupato ? `<span class="fascia">${ETICHETTA_STATO[l.stato] || esc(l.stato)}</span>` : ""}
   </div>`;
 }
@@ -478,12 +488,12 @@ async function carica() {
 }
 
 function usa(d) {
-  LIBRI = (d.libri || []).map(l => ({ ...l, _testo: norm([l.titolo, l.autori, l.editore, l.isbn, l.categoria, l.collana, l.genere].join(" ")) }));
+  LIBRI = (d.libri || []).map(l => ({ ...l, _testo: norm([l.titolo, l.autori, l.editore, l.isbn, l.categoria, l.collana, l.genere, l.proprietario].join(" ")) }));
   const usate = [...new Set(LIBRI.map(l => l.categoria).filter(Boolean))];
   CATEGORIE = (d.categorie?.length ? d.categorie : usate).filter(c => usate.includes(c));
   MAPPA = d.mappa || null;
   ORARI = d.orari || "";
-  if (filtro.categoria && !CATEGORIE.includes(filtro.categoria)) filtro.categoria = "";
+  if (filtro.categoria && !scaffali().includes(filtro.categoria)) filtro.categoria = "";
   $("#q").placeholder = LIBRI.length ? `Cerca tra ${LIBRI.length} libri…` : "Titolo, autore, editore…";
   disegna();
   apriDaIndirizzo();
@@ -493,18 +503,18 @@ function usa(d) {
 const PER_RIGA = 12;
 const recenti = (a, b) => String(b.data_inserimento || "").localeCompare(String(a.data_inserimento || "")) || String(b.id).localeCompare(String(a.id));
 function tessera(l) {
-  return `<li><button class="libro" type="button" data-id="${esc(l.id)}" aria-label="${esc(l.titolo)}, ${esc(l.autori)}: ${ETICHETTA_STATO[l.stato] || esc(l.stato)}">
+  return `<li><button class="libro" type="button" data-id="${esc(l.id)}" aria-label="${esc(l.titolo)}, ${esc(l.autori)}${l.proprietario ? ", di un socio" : ""}: ${ETICHETTA_STATO[l.stato] || esc(l.stato)}">
     ${copertina(l, true)}<h2>${esc(l.titolo)}</h2></button></li>`;
 }
 function disegnaRighe() {
   const righe = [{ nome: "Ultimi arrivati", cat: "", libri: [...LIBRI].sort(recenti) }]
-    .concat(CATEGORIE.map(c => ({ nome: c, cat: c, libri: LIBRI.filter(l => l.categoria === c).sort(recenti) })))
+    .concat(scaffali().map(c => ({ nome: c, cat: c, libri: LIBRI.filter(l => nelloScaffale(l, c)).sort(recenti) })))
     .filter(r => r.libri.length);
   $("#righe").innerHTML = righe.map(r => `
     <section class="riga" aria-label="${esc(r.nome)}">
       <h2>${esc(r.nome)} <small>${r.libri.length} libri</small>${r.cat ? `<a href="#scaffale=${encodeURIComponent(r.cat)}" data-cat="${esc(r.cat)}">Vedi tutti →</a>` : ""}</h2>
       <ul>${r.libri.slice(0, PER_RIGA).map(tessera).join("")}
-        ${r.cat && r.libri.length > PER_RIGA ? `<li><a class="ancora" href="#scaffale=${encodeURIComponent(r.cat)}" data-cat="${esc(r.cat)}">Tutti i ${r.libri.length} libri<br>di ${esc(r.nome)} →</a></li>` : ""}
+        ${r.cat && r.libri.length > PER_RIGA ? `<li><a class="ancora" href="#scaffale=${encodeURIComponent(r.cat)}" data-cat="${esc(r.cat)}">Tutti i ${r.libri.length} libri<br>${r.cat === SOCI ? "dei soci" : "di " + esc(r.nome)} →</a></li>` : ""}
       </ul>
     </section>`).join("");
 }
@@ -513,7 +523,7 @@ function risultati() {
   const parole = norm(filtro.q).split(/\s+/).filter(Boolean);
   const cifre = filtro.q.replace(/[\s-]/g, "");
   const r = LIBRI.filter(l =>
-    (!filtro.categoria || l.categoria === filtro.categoria) &&
+    (!filtro.categoria || nelloScaffale(l, filtro.categoria)) &&
     (!filtro.soloDisponibili || l.stato === "disponibile") &&
     (parole.every(p => l._testo.includes(p)) || (/^\d{4,}$/.test(cifre) && String(l.isbn || "").includes(cifre))));
   const perTitolo = (a, b) => chiaveTitolo(a.titolo).localeCompare(chiaveTitolo(b.titolo), "it");
@@ -532,10 +542,10 @@ function disegna() {
   if (home) { disegnaRighe(); $("#messaggio").hidden = true; return; }
   const r = risultati();
   const disp = r.filter(l => l.stato === "disponibile").length;
-  const nScaffale = filtro.categoria ? LIBRI.filter(l => l.categoria === filtro.categoria).length : 0;
+  const nScaffale = filtro.categoria ? LIBRI.filter(l => nelloScaffale(l, filtro.categoria)).length : 0;
   $("#titolo-risultati").innerHTML = filtro.q ? `Risultati per «${esc(filtro.q)}»` : `${esc(filtro.categoria)} <small>${nScaffale} libri</small>`;
   $("#scaffali").hidden = !!filtro.q;   // i bottoni degli scaffali solo nella vista scaffale
-  $("#scaffali").innerHTML = ["", ...CATEGORIE].map(c =>
+  $("#scaffali").innerHTML = ["", ...scaffali()].map(c =>
     `<button type="button" data-cat="${esc(c)}" aria-pressed="${filtro.categoria === c}">${c ? esc(c) : "Tutti"}</button>`).join("");
   $("#conteggio").textContent = r.length === 1 ? "1 libro" : `${r.length} libri, ${disp} disponibili`;
   $("#libri").innerHTML = r.map(tessera).join("");
@@ -619,7 +629,12 @@ function apri(id) {
       </div>
     </div>
     ${l.trama ? `<p class="trama">${esc(l.trama)}</p>` : ""}
-    ${l.categoria ? `<section class="dove">
+    ${l.proprietario ? `<section class="dove soci">
+      <h3>Lo presta ${esc(l.proprietario)}, socio del circolo</h3>
+      <p>${l.dove === "in biblioteca"
+        ? "È un libro di un socio, messo a disposizione di tutti tramite la biblioteca. In questo momento si trova già in biblioteca."
+        : "È un libro di un socio, messo a disposizione di tutti tramite la biblioteca. Ora è a casa sua: dopo la richiesta lo porta in biblioteca, e lì lo ritiri."}</p>
+    </section>` : l.categoria ? `<section class="dove">
       <h3>Lo trovi qui: ${esc(l.categoria)}</h3>
       ${mappaScaffali(l.categoria)}
     </section>` : ""}
@@ -647,7 +662,8 @@ function mappaScaffali(cat) {
 function zonaPrestito(l) {
   if (l.stato === "prenotato") return `<p>Qualcuno l'ha già chiesto in prestito. Torna a controllare tra qualche settimana.</p>`;
   if (l.stato === "in prestito") return `<p>Ora è in prestito. Torna a controllare più avanti.</p>`;
-  return `<p>Lascia nome e contatti: ti scriviamo quando è pronto e lo ritiri in biblioteca negli orari di apertura${ORARI ? " (" + esc(ORARI) + ")" : ""}.</p>
+  if (l.stato === "in pausa") return `<p>In questo momento ${l.proprietario ? esc(l.proprietario) + " non lo presta" : "non è disponibile per il prestito"}. Torna a controllare più avanti.</p>`;
+  return `<p>Lascia nome e contatti: ti scriviamo quando ${l.proprietario && l.dove !== "in biblioteca" ? "è arrivato in biblioteca (può volerci qualche giorno)" : "è pronto"} e lo ritiri in biblioteca negli orari di apertura${ORARI ? " (" + esc(ORARI) + ")" : ""}.</p>
     <div class="a-destra"><button class="bottone" type="button" data-richiedi="${esc(l.id)}">Chiedi in prestito</button></div>`;
 }
 
@@ -770,7 +786,7 @@ dialogo.addEventListener("close", () => history.replaceState(null, "", filtro.ca
 // link diretto a un libro: …/biblioteca/#L0012
 function apriDaIndirizzo() {
   const h = decodeURIComponent(location.hash.slice(1));
-  if (h.startsWith("scaffale=")) { const c = h.slice(9); if (CATEGORIE.includes(c) && filtro.categoria !== c) { filtro.categoria = c; disegna(); } return; }
+  if (h.startsWith("scaffale=")) { const c = h.slice(9); if (scaffali().includes(c) && filtro.categoria !== c) { filtro.categoria = c; disegna(); } return; }
   if (!h && filtro.categoria) { filtro.categoria = ""; disegna(); return; }   // tasto Indietro: dallo scaffale alla home
   const id = h;
   if (id && !dialogo.open && LIBRI.some(l => l.id === id)) apri(id);
