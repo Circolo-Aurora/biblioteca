@@ -4,7 +4,9 @@
  * Fase 1: catalogo pubblico, login dell'area riservata, inserimento libri.
  * Fase 2: richieste di prestito dal sito, con mail alla bibliotecaria e conferma a chi chiede.
  *
- * Ricerca ISBN: il sito interroga Google Books e Open Library; il catalogo nazionale SBN passa da qui (azione "isbn").
+ * Ricerca ISBN: il sito interroga Open Library; il catalogo nazionale SBN (azione "isbn") e Google Books (azione "gbooks")
+ * passano da qui. Google Books vuole la proprietà script GOOGLE_BOOKS_KEY: senza chiave risponde quasi sempre 429
+ * (quota anonima, condivisa con tutti ed esaurita) e le schede restano senza trama.
  *
  * Foto delle copertine: l'area riservata le carica qui (azione "caricaCopertina"); finiscono nella cartella Drive
  * "Biblioteca Circolo Aurora – copertine", visibili a chi ha il link, e nel catalogo va il loro indirizzo.
@@ -97,6 +99,7 @@ function doGet(e) {
       return json_('{"ok":true,' + json.slice(1));
     }
     if (p.azione === "isbn") return risposta_(cercaSbn_(p.isbn));
+    if (p.azione === "gbooks") return risposta_(cercaGoogleBooks_(p.isbn));
     if (p.azione === "esito") {
       // la pagina chiede la risposta di un invio (codice rid) quando quella diretta non le è arrivata
       const r = p.rid ? CacheService.getScriptCache().get("esito_" + String(p.rid).slice(0, 40)) : null;
@@ -847,9 +850,60 @@ function campiSbn_(rec) {
   return { titolo: titolo, autori: autori, editore: ed ? ed[1].trim() : "", anno: anni ? anni[anni.length - 1] : "" };
 }
 
-// Prova dall'editor (e concede il permesso di collegarsi a siti esterni): cerca due ISBN su SBN.
+// Ricerca per ISBN su Google Books: è l'unica fonte che dà la trama, e dà anche la copertina.
+// Passa da qui e non dal browser perché senza chiave Google risponde 429 (quota anonima condivisa con tutti):
+// la chiave sta nella proprietà script GOOGLE_BOOKS_KEY e così non finisce nel codice pubblico del sito.
+function cercaGoogleBooks_(v) {
+  const isbn = normalizzaIsbn_(v || "");
+  if (!isbn) return { ok: false, errore: "ISBN non valido." };
+  const cache = CacheService.getScriptCache();
+  const salvato = cache.get("gb_" + isbn);
+  if (salvato) return JSON.parse(salvato);
+  const key = PropertiesService.getScriptProperties().getProperty("GOOGLE_BOOKS_KEY");
+  let out;
+  try {
+    let vol = null;
+    for (const q of ["isbn:" + isbn, isbn]) {   // alcune edizioni si trovano solo senza "isbn:"
+      const r = googleBooks_("https://www.googleapis.com/books/v1/volumes?q=" + q + "&maxResults=1&country=IT" + (key ? "&key=" + key : ""));
+      const codice = r.getResponseCode();
+      if (codice !== 200) {
+        let perche = ""; try { perche = JSON.parse(r.getContentText()).error.message; } catch (e) {}
+        return { ok: false, errore: "Google Books ha risposto " + codice + (key ? "" : " (manca la chiave GOOGLE_BOOKS_KEY)") + (perche ? ": " + perche : "") };
+      }
+      const it = (JSON.parse(r.getContentText()).items || [])[0];
+      if (it && it.volumeInfo) { vol = it.volumeInfo; break; }
+    }
+    out = vol ? Object.assign({ ok: true, trovato: true }, campiGoogleBooks_(vol)) : { ok: true, trovato: false };
+  } catch (err) {
+    return { ok: false, errore: "Google Books non raggiungibile: " + (err.message || err) };
+  }
+  try { cache.put("gb_" + isbn, JSON.stringify(out), 21600); } catch (err) {}
+  return out;
+}
+
+function campiGoogleBooks_(v) {
+  const img = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || "";
+  const trama = String(v.description || "").replace(/<\/?(br|p|div|li)[^>]*>/gi, " ").replace(/<[^>]+>/g, "");
+  return {
+    titolo: pulisci_(v.title, 300),
+    autori: pulisci_((v.authors || []).join(", "), 300),
+    editore: pulisci_(v.publisher, 150),
+    anno: (String(v.publishedDate || "").match(/\d{4}/) || [""])[0],
+    trama: pulisci_(trama, 3000),
+    copertina: img.replace(/^http:/, "https:").replace("&edge=curl", "")
+  };
+}
+
+// Prova dall'editor (e concede il permesso di collegarsi a siti esterni): cerca due ISBN su SBN e su Google Books.
+// Per Google Books scrive anche se la chiave c'è e quanto è lunga la trama trovata.
 function provaIsbn() {
-  ["9788845928987", "9788842092995"].forEach(i => console.log(i + " → " + JSON.stringify(cercaSbn_(i))));
+  const isbn = ["9788845928987", "9788842092995"];
+  isbn.forEach(i => console.log("SBN " + i + " → " + JSON.stringify(cercaSbn_(i))));
+  console.log("Chiave GOOGLE_BOOKS_KEY impostata: " + !!PropertiesService.getScriptProperties().getProperty("GOOGLE_BOOKS_KEY"));
+  isbn.forEach(i => {
+    const g = cercaGoogleBooks_(i);
+    console.log("Google Books " + i + " → " + (!g.ok ? g.errore : !g.trovato ? "nessun risultato" : "«" + g.titolo + "», trama di " + g.trama.length + " caratteri, copertina " + (g.copertina ? "sì" : "no")));
+  });
 }
 
 // Foto della copertina scattata dall'area riservata (JPEG già ritagliato e ridotto dal browser).

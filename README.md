@@ -15,13 +15,13 @@ GitHub Pages (frontend statico)  ──fetch──>  Apps Script (web app)  ─�
    index.html  catalogo + richiesta              doGet / doPost              Libri, Prestiti,
    admin.html  area riservata                    MailApp                     Desideri, Log
         │
-        └──fetch──> Google Books / Open Library  (lookup ISBN, direttamente dal browser)
+        └──fetch──> Open Library  (lookup ISBN, direttamente dal browser; Google Books e SBN passano da Apps Script)
 ```
 
 - **Frontend**: HTML/CSS/JS senza framework, pubblicato con GitHub Pages dall'organizzazione `Circolo-Aurora`, repo `biblioteca`.
 - **Backend**: un progetto Apps Script collegato al Google Sheet, pubblicato come web app ("esegui come: me", "accesso: chiunque"). Account proprietario: quello della Sagra di Penco.
 - **Dati**: un Google Sheet, modificabile anche a mano.
-- **Lookup ISBN**: tre fonti in parallelo. Google Books e Open Library direttamente dal browser; il catalogo nazionale SBN (opac.sbn.it, servizio non documentato) tramite Apps Script, perché non accetta chiamate dal browser. Per ogni campo vale la prima fonte che lo ha (Google Books → SBN → Open Library); le copertine si provano in ordine (Google Books, Open Library, Amazon per ISBN-10) e vale la prima che si carica davvero. Amazon non è un servizio ufficiale: si spegne con `COPERTINE_AMAZON = false` in `admin.html`. Se non si trova niente, la copertina si fotografa (riquadro 2:3) o si sceglie dalla galleria e va su Drive.
+- **Lookup ISBN**: tre fonti in parallelo. Open Library direttamente dal browser; il catalogo nazionale SBN (opac.sbn.it, servizio non documentato) tramite Apps Script, perché non accetta chiamate dal browser; Google Books pure tramite Apps Script (azione `gbooks`), perché senza chiave risponde quasi sempre 429 (quota anonima condivisa con tutti) e la chiave sta nella proprietà script `GOOGLE_BOOKS_KEY`. Google Books è l'unica fonte che dà la trama: senza chiave le schede restano senza. Se una fonte non risponde, il messaggio sotto il campo ISBN lo dice. Per ogni campo vale la prima fonte che lo ha (Google Books → SBN → Open Library); le copertine si provano in ordine (Google Books, Open Library, Amazon per ISBN-10) e vale la prima che si carica davvero. Amazon non è un servizio ufficiale: si spegne con `COPERTINE_AMAZON = false` in `admin.html`. Se non si trova niente, la copertina si fotografa (riquadro 2:3) o si sceglie dalla galleria e va su Drive.
 
 ## Struttura del repo
 
@@ -156,7 +156,7 @@ Corrispondenza: tutte le parole significative del nostro titolo (prima di `:` o 
 ### Area riservata (`admin.html`)
 - Login con password.
 - Campo ISBN unico: accetta 10 o 13 cifre, con o senza trattini/spazi; controllo della cifra di verifica.
-- "Cerca" → Google Books, poi Open Library se il primo non trova nulla → compila il form.
+- "Cerca" → Google Books, SBN e Open Library in parallelo → compila il form (trama e copertina vengono da Google Books).
 - Il form resta sempre modificabile; senza risultati si compila a mano.
 - Scelta della categoria da menu; "Salva" → `aggiungiLibro`.
 
@@ -246,7 +246,7 @@ Dopo aver aggiornato lo script va rieseguito `setup` (crea il tab `Persone` e le
 
 1. Creare il Google Sheet dall'account della sagra; Estensioni → Apps Script → incollare `apps-script/Code.gs`.
 2. Eseguire `setup` dall'editor: crea i tab, i menu a tendina e la formula della scadenza.
-3. Impostazioni progetto → Proprietà script: `ADMIN_PASSWORD`, facoltativa `GOOGLE_BOOKS_KEY`. Controllo: eseguire `prova`. Mail degli avvisi, indirizzo per le risposte e orari di ritiro (`EMAIL_BIBLIOTECARIA`, `EMAIL_RISPOSTE`, `ORARI_RITIRO`) si impostano poi dall'area riservata, scheda Impostazioni.
+3. Impostazioni progetto → Proprietà script: `ADMIN_PASSWORD` e `GOOGLE_BOOKS_KEY` (chiave API di Google Cloud con la sola "Books API" abilitata: senza, niente trame né copertine da Google Books; `provaIsbn` dice se c'è e se funziona). Controllo: eseguire `prova`. Mail degli avvisi, indirizzo per le risposte e orari di ritiro (`EMAIL_BIBLIOTECARIA`, `EMAIL_RISPOSTE`, `ORARI_RITIRO`) si impostano poi dall'area riservata, scheda Impostazioni.
 4. Distribuisci → Applicazione web → esegui come: me, accesso: chiunque. Copiare l'URL.
 5. Incollare l'URL in `API_URL` di `index.html` e `admin.html`, fare push su `main`.
 6. GitHub → Settings → Pages → deploy da `main`, cartella root.
