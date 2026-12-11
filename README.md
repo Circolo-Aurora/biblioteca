@@ -179,7 +179,7 @@ Il sito si installa come app dal telefono: su Android Chrome propone "Installa a
 
 - Le pagine HTML arrivano sempre dalla rete se c'è; immagini, icone, font e lettore di codici a barre restano salvati nel telefono.
 - Se si cambiano immagini o icone, aumentare `VERSIONE` in `sw.js`.
-- L'icona dell'app (libro fiorito crema su verde oliva) si rigenera da `assets/libro-fiorito.svg`. Se la si cambia, dare ai file **un nome nuovo** e aggiornare `manifest.webmanifest` e i `<link>` delle pagine: su Android Chrome confronta il manifest all'apertura dell'app (circa una volta al giorno) e sostituisce da solo l'icona sulla schermata Home, in genere entro qualche giorno; su iPhone l'icona resta quella del momento dell'installazione e cambia solo togliendo l'app dalla Home e aggiungendola di nuovo.
+- L'icona dell'app (C rossa su carta beige con un libro aperto al centro). Se la si cambia, dare ai file **un nome nuovo** e aggiornare `manifest.webmanifest` e i `<link>` delle pagine: su Android Chrome confronta il manifest all'apertura dell'app (circa una volta al giorno) e sostituisce da solo l'icona sulla schermata Home, in genere entro qualche giorno; su iPhone l'icona resta quella del momento dell'installazione e cambia solo togliendo l'app dalla Home e aggiungendola di nuovo.
 
 ## Regole del prestito
 

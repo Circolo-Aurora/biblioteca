@@ -7,7 +7,7 @@ const VERSIONE = "biblioteca-v6";
 const DA_SALVARE = [
   "./", "index.html", "admin.html", "manifest.webmanifest",
   "assets/logo-aurora.png", "assets/icona-biblioteca.png", "assets/logo-vivileccio.png",
-  "assets/icone/icon-oliva-192.png", "assets/icone/favicon-oliva-32.png", "assets/icone/favicon-oliva-16.png"
+  "assets/icone/icon-libro-192.png", "assets/icone/favicon-libro-32.png", "assets/icone/favicon-libro-16.png"
 ];
 const ESTERNI_DA_SALVARE = /^(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)$/;
 
