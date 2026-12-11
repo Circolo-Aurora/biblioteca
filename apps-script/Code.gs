@@ -27,6 +27,7 @@
  *      Libri     → il catalogo (si può correggere anche a mano)
  *      Prestiti  → richieste e prestiti (dalla fase 2)
  *      Desideri  → libri suggeriti dal sito (fase 4)
+ *      Persone   → i soci che mettono a disposizione i propri libri (contatti: non vanno mai sul sito)
  *      Log       → ogni scrittura fatta dallo script
  *      Config    → elenco delle categorie/scaffali (menu a tendina nel tab Libri e filtri del sito)
  * 4. Impostazioni progetto (⚙) → Proprietà script → aggiungi:
@@ -39,6 +40,10 @@
  *
  * SE MODIFICHI QUESTO CODICE: Distribuisci → Gestisci distribuzioni → ✎ → Versione: Nuova → Distribuisci.
  * Così l'URL resta lo stesso e il sito usa la versione nuova.
+ *
+ * LIBRI DEI SOCI: un libro con la colonna "proprietario" compilata (es. "Massimo S.", dal tab Persone) è di un socio
+ * che lo presta tramite la biblioteca. "dove" dice dove si trova: "a casa" (del socio) o "in biblioteca".
+ * Lo stato "in pausa" lo toglie per un po' dal prestito. I prestiti funzionano come per gli altri libri.
  *
  * MODIFICHE A MANO: nel tab Libri si possono correggere i dati e cambiare lo stato.
  * Le colonne si leggono per nome, quindi l'ordine non conta, ma le intestazioni non vanno rinominate.
@@ -54,11 +59,12 @@ const NOME_MITTENTE = "Biblioteca del Circolo ARCI Aurora";   // nome che compar
 const URL_SITO = "https://circolo-aurora.github.io/biblioteca/";
 
 const TAB = {
-  Libri:    ["id", "isbn", "titolo", "autori", "editore", "anno", "categoria", "copertina", "trama", "stato", "data_inserimento", "collana", "genere", "copie", "copertina_cercata", "isbn_trovato"],
+  Libri:    ["id", "isbn", "titolo", "autori", "editore", "anno", "categoria", "copertina", "trama", "stato", "data_inserimento", "collana", "genere", "copie", "copertina_cercata", "isbn_trovato", "proprietario", "dove"],
   Prestiti: ["id_prestito", "id_libro", "titolo", "nome", "email", "telefono", "data_richiesta", "data_ritiro", "data_restituzione", "stato", "scadenza", "chiave"],
   Desideri: ["id_desiderio", "data", "titolo", "autore", "nota", "nome", "email", "stato"],
   Preferiti: ["chiave", "id_libro", "data"],
-  Rimossi:  ["id", "isbn", "titolo", "autori", "editore", "anno", "categoria", "copertina", "trama", "stato", "data_inserimento", "collana", "genere", "copie", "data_rimozione", "motivo"],
+  Persone:  ["nome_pubblico", "nome", "cognome", "email", "telefono", "chiave", "note", "data"],
+  Rimossi:  ["id", "isbn", "titolo", "autori", "editore", "anno", "categoria", "copertina", "trama", "stato", "data_inserimento", "collana", "genere", "copie", "data_rimozione", "motivo", "proprietario", "dove"],
   Log:      ["timestamp", "azione", "id", "dettaglio"],
   Config:   ["categoria"]
 };
@@ -69,12 +75,13 @@ const CATEGORIE_INIZIALI = [
   "Gialli e mistero", "Divulgazione", "Classici", "Narrativa adulti"
 ];
 
-const STATI_LIBRO     = ["disponibile", "prenotato", "in prestito"];
+const STATI_LIBRO     = ["disponibile", "prenotato", "in prestito", "in pausa"];
+const LUOGHI          = ["a casa", "in biblioteca"];   // dove si trova il libro di un socio
 const STATI_PRESTITO  = ["richiesto", "in prestito", "restituito", "annullato"];
 const STATI_DESIDERIO = ["nuovo", "acquistato", "scartato"];
 
 // Campi del tab Libri che il sito pubblico riceve
-const CAMPI_PUBBLICI = ["id", "isbn", "titolo", "autori", "editore", "anno", "categoria", "copertina", "trama", "stato", "data_inserimento", "collana", "genere"];
+const CAMPI_PUBBLICI = ["id", "isbn", "titolo", "autori", "editore", "anno", "categoria", "copertina", "trama", "stato", "data_inserimento", "collana", "genere", "proprietario", "dove"];
 
 // ---- Endpoint ----------------------------------------------------------------------
 
@@ -127,6 +134,9 @@ function doPost(e) {
       case "desideri":      out = desideri_(d); break;
       case "cambiaDesiderio": out = cambiaDesiderio_(d); break;
       case "impostazioni":  out = impostazioni_(d); break;
+      case "persone":       out = persone_(d); break;
+      case "salvaPersona":  out = salvaPersona_(d); break;
+      case "spostaLibro":   out = spostaLibro_(d); break;
       default: throw new Error("Azione non riconosciuta.");
     }
   } catch (err) {
@@ -156,6 +166,7 @@ function catalogo_() {
       const o = {};
       CAMPI_PUBBLICI.forEach(k => { const v = formatta_(r[k]); if (v !== "") o[k] = v; });
       if (!o.stato) o.stato = "disponibile";
+      if (o.proprietario) o.dove = o.dove || "a casa"; else delete o.dove;
       return o;
     });
   return { libri: libri, categorie: categorie_(), mappa: mappa_(), orari: impostazione_("ORARI_RITIRO") };
@@ -163,7 +174,7 @@ function catalogo_() {
 
 function login_(d) {
   verificaPassword_(d.password);
-  return { ok: true, categorie: categorie_() };
+  return { ok: true, categorie: categorie_(), persone: elencoPersone_() };
 }
 
 function aggiungiLibro_(d) {
@@ -181,9 +192,15 @@ function aggiungiLibro_(d) {
     const categorie = categorie_();
     if (categorie.length && categorie.indexOf(categoria) < 0) throw new Error("Scegli una categoria dall'elenco.");
 
+    // libro di un socio: il proprietario è il nome pubblico di una riga del tab Persone
+    const proprietario = pulisci_(d.proprietario, 80);
+    if (proprietario && !trovaPersona_(proprietario)) throw new Error("Socio non trovato: sceglilo dall'elenco o aggiungilo.");
+    const dove = proprietario ? (LUOGHI.indexOf(String(d.dove)) >= 0 ? String(d.dove) : "a casa") : "";
+
     const libri = leggiTab_("Libri");
     if (isbn && !d.forza) {
-      const doppio = libri.find(r => String(r.isbn) === isbn);
+      // doppione solo tra libri dello stesso proprietario: un socio può avere un titolo che la biblioteca ha già
+      const doppio = libri.find(r => String(r.isbn) === isbn && String(r.proprietario || "").trim() === proprietario);
       if (doppio) return { ok: false, duplicato: true, id: doppio.id, errore: "«" + doppio.titolo + "» è già in catalogo (" + doppio.id + ")." };
     }
 
@@ -200,9 +217,11 @@ function aggiungiLibro_(d) {
       trama: pulisci_(d.trama, 3000),
       stato: "disponibile",
       data_inserimento: new Date(),
-      collana: pulisci_(d.collana, 150)
+      collana: pulisci_(d.collana, 150),
+      proprietario: proprietario,
+      dove: dove
     });
-    log_("aggiungiLibro", id, titolo);
+    log_("aggiungiLibro", id, titolo + (proprietario ? " — di " + proprietario : ""));
     cacheSvuota_("catalogo");
     return { ok: true, id: id };
   } finally {
@@ -228,6 +247,7 @@ function richiesta_(d) {
     if (stato !== "disponibile") {
       return { ok: false, stato: stato, errore: stato === "prenotato"
         ? "Qualcuno l'ha appena chiesto in prestito: torna a controllare tra qualche settimana."
+        : stato === "in pausa" ? "In questo momento non è disponibile per il prestito: torna a controllare più avanti."
         : "Ora è in prestito: torna a controllare più avanti." };
     }
     id = prossimoIdPrestito_();
@@ -263,6 +283,8 @@ function mailRichiedente_(libro, nome, email, chiave) {
       "abbiamo ricevuto la tua richiesta di prestito per:",
       "«" + libro.titolo + "»" + (libro.autori ? " di " + libro.autori : ""),
       "",
+      (libro.proprietario ? "È un libro di un socio del circolo (" + libro.proprietario + "), che lo presta tramite la biblioteca" +
+        (String(libro.dove || "").trim() === "in biblioteca" ? "." : ": deve prima portarlo in biblioteca, quindi può volerci qualche giorno in più.") + "\n" : "") +
       "Quando il libro è pronto ti contattiamo: lo ritiri nella biblioteca del Circolo " + testoOrari_() + " e lo puoi tenere fino a due mesi.",
       "",
       "Se hai cambiato idea, rispondi a questa mail.",
@@ -290,7 +312,7 @@ function mailBibliotecaria_(libro, id, nome, email, telefono) {
       "Nuova richiesta di prestito (" + id + ")",
       "",
       "Libro: «" + libro.titolo + "»" + (libro.autori ? " di " + libro.autori : "") + " (" + libro.id + ")",
-      "Scaffale: " + (libro.categoria || "—"),
+      dettaglioLuogo_(libro),
       "",
       "Chi lo chiede: " + nome,
       "Email: " + email + "   (rispondendo a questa mail scrivi direttamente a questa persona)",
@@ -303,6 +325,18 @@ function mailBibliotecaria_(libro, id, nome, email, telefono) {
       "Foglio: " + SpreadsheetApp.getActiveSpreadsheet().getUrl()
     ].join("\n")
   });
+}
+
+// Per la mail alla bibliotecaria: lo scaffale, oppure (libro di un socio) di chi è, dove si trova e come contattarlo.
+function dettaglioLuogo_(libro) {
+  const prop = String(libro.proprietario || "").trim();
+  if (!prop) return "Scaffale: " + (libro.categoria || "—");
+  const p = trovaPersona_(prop);
+  const chi = p ? [formatta_(p.nome) + " " + formatta_(p.cognome), formatta_(p.telefono), formatta_(p.email)].filter(String).join(" · ") : prop;
+  return "LIBRO DI UN SOCIO: " + prop + (p ? " (" + chi + ")" : "") + "\n" +
+    (String(libro.dove || "").trim() === "in biblioteca"
+      ? "Il libro è già in biblioteca."
+      : "Il libro è a casa del socio: va avvisato perché lo porti in biblioteca.");
 }
 
 // Chiamata da onEdit: per ogni riga modificata del tab Prestiti allinea libro e date allo stato del prestito.
@@ -405,13 +439,25 @@ function prestiti_(d) {
   const aperti = tutti.filter(r => ["richiesto", "in prestito"].indexOf(String(r.stato).trim()) >= 0);
   const chiusi = tutti.filter(r => ["richiesto", "in prestito"].indexOf(String(r.stato).trim()) < 0).slice(-30).reverse();
   const campi = ["id_prestito", "id_libro", "titolo", "nome", "email", "telefono", "data_richiesta", "data_ritiro", "data_restituzione", "stato", "scadenza"];
-  const pulito = r => { const o = {}; campi.forEach(k => { o[k] = formatta_(r[k]); }); return o; };
+  const libri = leggiTab_("Libri").filter(l => String(l.titolo || "").trim());
+  const perId = {}; libri.forEach(l => { perId[String(l.id).trim()] = l; });
+  const persone = {}; elencoPersone_().forEach(p => { persone[p.nome_pubblico] = p; });
+  const socio = l => {   // di chi è il libro e come contattarlo (solo nell'area riservata)
+    const prop = String((l && l.proprietario) || "").trim(); if (!prop) return null;
+    const p = persone[prop] || {};
+    return { proprietario: prop, dove: formatta_(l.dove) || "a casa", contatto: [((p.nome || "") + " " + (p.cognome || "")).trim(), p.telefono, p.email].filter(Boolean).join(" · ") };
+  };
+  const pulito = r => { const o = {}; campi.forEach(k => { o[k] = formatta_(r[k]); }); const s = socio(perId[String(r.id_libro).trim()]); if (s) Object.assign(o, s); return o; };
   // libri che il catalogo dà per prenotati o in prestito, ma senza un prestito aperto: non si sa chi li ha
   const conPrestito = {}; aperti.forEach(r => { conPrestito[String(r.id_libro).trim()] = true; });
-  const senza = leggiTab_("Libri")
-    .filter(l => String(l.titolo || "").trim() && STATI_APERTI.indexOf(statoLibroOccupato_(l.stato)) >= 0 && !conPrestito[String(l.id).trim()])
+  const senza = libri
+    .filter(l => STATI_APERTI.indexOf(statoLibroOccupato_(l.stato)) >= 0 && !conPrestito[String(l.id).trim()])
     .map(l => ({ id_libro: formatta_(l.id), titolo: formatta_(l.titolo), autori: formatta_(l.autori), stato: formatta_(l.stato) }));
-  return { ok: true, aperti: aperti.map(pulito), chiusi: chiusi.map(pulito), senza: senza, oggi: formatta_(new Date()) };
+  // libri dei soci fermi in biblioteca senza un prestito aperto: il proprietario può riprenderli (o lasciarli lì)
+  const daRiconsegnare = libri
+    .filter(l => String(l.proprietario || "").trim() && String(l.dove || "").trim() === "in biblioteca" && !conPrestito[String(l.id).trim()])
+    .map(l => Object.assign({ id_libro: formatta_(l.id), titolo: formatta_(l.titolo), autori: formatta_(l.autori), stato: formatta_(l.stato) }, socio(l)));
+  return { ok: true, aperti: aperti.map(pulito), chiusi: chiusi.map(pulito), senza: senza, daRiconsegnare: daRiconsegnare, oggi: formatta_(new Date()) };
 }
 
 const STATI_APERTI = ["richiesto", "in prestito"];
@@ -452,6 +498,7 @@ function nuovoPrestito_(d) {
       data_richiesta: ritiro, data_ritiro: ritiro, stato: "in prestito", scadenza: scad
     });
     impostaStatoLibro_(libro.id, "in prestito");
+    impostaDove_(libro.id, "in biblioteca", true);
     log_("nuovoPrestito", id, libro.id + " «" + libro.titolo + "» — " + nome);
     cacheSvuota_("catalogo");
     return { ok: true, id: id, scadenza: formatta_(scad) };
@@ -514,6 +561,8 @@ function applicaStatoPrestito_(sh, riga, stato) {
   if (STATI_APERTI.indexOf(stato) >= 0 && c("data_restituzione") && sh.getRange(riga, c("data_restituzione")).getValue()) sh.getRange(riga, c("data_restituzione")).setValue("");
   if (stato === "restituito" && c("data_restituzione") && !sh.getRange(riga, c("data_restituzione")).getValue()) sh.getRange(riga, c("data_restituzione")).setValue(oggi);
   impostaStatoLibro_(idLibro, libroPer[stato]);
+  // libro di un socio consegnato o restituito: è passato dalla biblioteca, e lì torna
+  if (stato === "in prestito" || stato === "restituito") impostaDove_(idLibro, "in biblioteca", true);
   log_("stato prestito", sh.getRange(riga, c("id_prestito")).getValue(), idLibro + " → " + stato);
 }
 
@@ -559,10 +608,138 @@ function modificaLibro_(d) {
     categoria: categoria, copertina: /^https:\/\//.test(String(d.copertina || "")) ? pulisci_(d.copertina, 500) : "",
     trama: pulisci_(d.trama, 3000), genere: pulisci_(d.genere, 100), collana: pulisci_(d.collana, 150)
   };
+  // libro di un socio: proprietario (dal tab Persone, vuoto = della biblioteca), dove si trova, in pausa
+  if (d.proprietario !== undefined && c("proprietario")) {
+    const prop = pulisci_(d.proprietario, 80);
+    if (prop && !trovaPersona_(prop)) throw new Error("Socio non trovato: sceglilo dall'elenco o aggiungilo.");
+    nuovi.proprietario = prop;
+    if (c("dove")) nuovi.dove = prop ? (LUOGHI.indexOf(String(d.dove)) >= 0 ? String(d.dove) : (String(sh.getRange(riga, c("dove")).getValue()).trim() || "a casa")) : "";
+  }
+  if (d.pausa !== undefined && c("stato")) {
+    const stato = String(sh.getRange(riga, c("stato")).getValue()).trim() || "disponibile";
+    if (d.pausa && stato === "disponibile") nuovi.stato = "in pausa";
+    else if (!d.pausa && stato === "in pausa") nuovi.stato = "disponibile";
+    else if (d.pausa && stato !== "in pausa") throw new Error("Il libro ora è " + stato + ": si può mettere in pausa quando torna disponibile.");
+  }
   Object.keys(nuovi).forEach(k => { if (c(k)) sh.getRange(riga, c(k)).setValue(nuovi[k]); });
   log_("modificaLibro", d.id, titolo);
   cacheSvuota_("catalogo");
   return { ok: true, id: d.id };
+}
+
+// ---- Area riservata: soci che prestano i propri libri ---------------------------------
+// Tab Persone: una riga per socio. "nome_pubblico" (es. "Massimo S.") è l'unica cosa che va sul sito e fa da
+// identificativo: è quello scritto nella colonna "proprietario" del tab Libri. I contatti restano qui.
+
+function elencoPersone_() {
+  let righe = []; try { righe = leggiTab_("Persone"); } catch (e) {}   // senza tab (setup non ancora rieseguito): nessun socio
+  return righe.filter(r => String(r.nome_pubblico || "").trim()).map(r => {
+    const o = {}; ["nome_pubblico", "nome", "cognome", "email", "telefono", "note"].forEach(k => { o[k] = formatta_(r[k]); }); return o;
+  });
+}
+function trovaPersona_(nomePubblico) {
+  const n = String(nomePubblico || "").trim();
+  return n ? elencoPersone_().find(p => p.nome_pubblico === n) || null : null;
+}
+
+// "Massimo S."; se c'è già un altro socio con lo stesso nome pubblico si allunga il cognome quanto basta
+// ("Massimo Sa.", "Massimo Se."); con nome e cognome identici si aggiunge un numero.
+function nomePubblico_(nome, cognome, occupati) {
+  const preso = x => occupati.some(o => norm_(o) === norm_(x));
+  for (let k = 1; k <= cognome.length; k++) {
+    const prova = nome + " " + cognome.slice(0, k).trim() + (k < cognome.length ? "." : "");
+    if (cognome[k - 1] !== " " && !preso(prova)) return prova;
+  }
+  for (let n = 2; ; n++) { const prova = nome + " " + cognome + " " + n; if (!preso(prova)) return prova; }
+}
+
+function persone_(d) {
+  verificaPassword_(d.password);
+  const quanti = {};
+  leggiTab_("Libri").forEach(l => { const p = String(l.proprietario || "").trim(); if (p && String(l.titolo || "").trim()) quanti[p] = (quanti[p] || 0) + 1; });
+  return { ok: true, persone: elencoPersone_().map(p => Object.assign(p, { libri: quanti[p.nome_pubblico] || 0 })) };
+}
+
+// Nuovo socio, oppure (con "nome_pubblico" di una riga esistente) correzione dei suoi dati.
+// Se cambiano nome o cognome il nome pubblico si ricalcola e si aggiorna anche sui suoi libri.
+function salvaPersona_(d) {
+  verificaPassword_(d.password);
+  const nome = pulisci_(d.nome, 60), cognome = pulisci_(d.cognome, 60), email = pulisci_(d.email, 200), telefono = pulisci_(d.telefono, 40);
+  if (!nome || !cognome) throw new Error("Scrivi nome e cognome del socio.");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("L'indirizzo email non sembra giusto: controllalo.");
+  if (!email && !telefono) throw new Error("Serve almeno un contatto: telefono o email.");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Il foglio è occupato: riprova tra qualche secondo.");
+  try {
+    const sh = tab_("Persone");
+    const testa = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(h => String(h).trim());
+    const c = k => testa.indexOf(k) + 1;
+    const n = sh.getLastRow() - 1;
+    const nomi = n > 0 ? sh.getRange(2, c("nome_pubblico"), n, 1).getValues().map(r => String(r[0]).trim()) : [];
+    const vecchio = pulisci_(d.nome_pubblico, 80);
+    let pubblico;
+    if (vecchio) {
+      const i = nomi.indexOf(vecchio);
+      if (i < 0) throw new Error("Socio non trovato: ricarica la pagina.");
+      const riga = i + 2;
+      const stesso = String(sh.getRange(riga, c("nome")).getValue()).trim() === nome && String(sh.getRange(riga, c("cognome")).getValue()).trim() === cognome;
+      pubblico = stesso ? vecchio : nomePubblico_(nome, cognome, nomi.filter((x, k) => k !== i));
+      const nuovi = { nome_pubblico: pubblico, nome: nome, cognome: cognome, email: email, telefono: telefono, note: pulisci_(d.note, 300) };
+      Object.keys(nuovi).forEach(k => { if (c(k)) sh.getRange(riga, c(k)).setValue(nuovi[k]); });
+      if (pubblico !== vecchio) {
+        SpreadsheetApp.flush();   // il menu a tendina della colonna "proprietario" deve già vedere il nome nuovo
+        const libri = tab_("Libri"), cP = indice_(libri, "proprietario"), m = libri.getLastRow() - 1;
+        if (m > 0) {
+          const col = libri.getRange(2, cP, m, 1), valori = col.getValues();
+          valori.forEach(r => { if (String(r[0]).trim() === vecchio) r[0] = pubblico; });
+          col.setValues(valori);
+        }
+        cacheSvuota_("catalogo");
+      }
+      log_("modificaPersona", pubblico, vecchio !== pubblico ? "prima: " + vecchio : "");
+    } else {
+      const gia = elencoPersone_().find(p => norm_(p.nome + " " + p.cognome) === norm_(nome + " " + cognome) &&
+        ((email && p.email.toLowerCase() === email.toLowerCase()) || (telefono && p.telefono.replace(/\D/g, "") === telefono.replace(/\D/g, ""))));
+      if (gia) return { ok: true, nome_pubblico: gia.nome_pubblico, esistente: true, persone: elencoPersone_() };
+      pubblico = nomePubblico_(nome, cognome, nomi);
+      scriviRiga_("Persone", { nome_pubblico: pubblico, nome: nome, cognome: cognome, email: email, telefono: telefono, note: pulisci_(d.note, 300), data: new Date() });
+      log_("nuovaPersona", pubblico, "");
+    }
+    return { ok: true, nome_pubblico: pubblico, persone: elencoPersone_() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Libro di un socio: segna dove si trova. "in biblioteca" quando il socio lo porta; "a casa" quando lo riprende
+// (non con un prestito aperto: il libro serve in biblioteca).
+function spostaLibro_(d) {
+  verificaPassword_(d.password);
+  const id = String(d.id_libro || "").trim(), dove = String(d.dove || "").trim();
+  if (LUOGHI.indexOf(dove) < 0) throw new Error("Luogo non valido.");
+  if (dove === "a casa") {
+    const aperto = prestitoAperto_(id);
+    if (aperto) throw new Error(String(aperto.stato).trim() === "richiesto"
+      ? "Questo libro è stato chiesto da " + aperto.nome + ": prima consegnalo o annulla la richiesta."
+      : "Questo libro è in prestito a " + aperto.nome + ": prima segnalo come restituito.");
+  }
+  if (!impostaDove_(id, dove, false)) throw new Error("Libro non trovato tra quelli dei soci: ricarica la pagina.");
+  log_("spostaLibro", id, dove);
+  cacheSvuota_("catalogo");
+  return { ok: true };
+}
+
+// Scrive "dove" sul libro; vale solo per i libri con un proprietario. soloSeDiverso: non riscrive lo stesso valore.
+function impostaDove_(idLibro, dove, soloSeDiverso) {
+  const sh = tab_("Libri");
+  const testa = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(h => String(h).trim());
+  const cId = testa.indexOf("id") + 1, cP = testa.indexOf("proprietario") + 1, cD = testa.indexOf("dove") + 1;
+  if (!cP || !cD || sh.getLastRow() < 2) return false;   // foglio senza le colonne nuove: niente libri dei soci
+  const ids = sh.getRange(2, cId, sh.getLastRow() - 1, 1).getValues().map(r => String(r[0]).trim());
+  const i = ids.indexOf(String(idLibro).trim());
+  if (i < 0 || !String(sh.getRange(i + 2, cP).getValue()).trim()) return false;
+  if (!soloSeDiverso || String(sh.getRange(i + 2, cD).getValue()).trim() !== dove) sh.getRange(i + 2, cD).setValue(dove);
+  return true;
 }
 
 // ---- Lista dei desideri ----------------------------------------------------------------
@@ -993,6 +1170,13 @@ function setup() {
   colonna_(libri, "categoria").setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInRange(cfg.getRange("A2:A"), true).setAllowInvalid(false).build());
   colonna_(libri, "stato").setDataValidation(menu_(STATI_LIBRO));
+  // libri dei soci: proprietario dal tab Persone (colonna nome_pubblico), dove si trova il libro
+  const persone = ss.getSheetByName("Persone");
+  colonna_(libri, "proprietario").setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInRange(colonna_(persone, "nome_pubblico"), true).setAllowInvalid(false).build());
+  colonna_(libri, "dove").setDataValidation(menu_(LUOGHI));
+  colonna_(persone, "telefono").setNumberFormat("@");
+  colonna_(persone, "data").setNumberFormat("dd/mm/yyyy");
 
   // Prestiti: formati e menu prima, formula della scadenza per ultima
   const pre = ss.getSheetByName("Prestiti");
