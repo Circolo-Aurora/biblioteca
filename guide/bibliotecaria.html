@@ -121,6 +121,8 @@
         <li><span class="tasto">Consegnato</span> quando la persona passa a ritirare il libro. Il prestito parte da oggi e scade tra due mesi; sul sito il libro risulta <span class="stato fuori">In prestito</span>.</li>
         <li><span class="tasto">Annulla</span> se la persona rinuncia o non passa. Il libro torna <span class="stato disp">Disponibile</span>. Ti chiede conferma.</li>
       </ul>
+      <h3>Registra un prestito</h3>
+      <p>Per i libri che consegni di persona, senza richiesta dal sito. Tocca <span class="tasto">+ Registra un prestito</span>, cerca il libro, scrivi chi lo prende (il telefono e la mail aiutano a ritrovarlo) e il giorno della consegna, anche passato se il libro è già fuori. Il prestito compare in «In prestito» con la sua scadenza e sul sito il libro risulta <span class="stato fuori">In prestito</span>.</p>
       <h3>In prestito</h3>
       <ul class="punti">
         <li>In ordine di scadenza. Quelli in ritardo sono scritti in <b style="color:var(--rosso)">rosso</b>, con i giorni di ritardo: chiama o scrivi a chi lo ha.</li>
@@ -129,7 +131,7 @@
       </ul>
       <h3>Chiusi di recente</h3>
       <ul class="punti">
-        <li>Gli ultimi restituiti e annullati. <span class="tasto">Riapri</span> rimette il libro in prestito: serve se hai toccato <b>Restituito</b> per sbaglio.</li>
+        <li>Gli ultimi restituiti e annullati. <span class="tasto">Riapri</span> rimette il prestito com'era (in prestito, o da preparare se era annullato): serve se hai toccato <b>Restituito</b> o <b>Annulla</b> per sbaglio. Non si può se nel frattempo il libro è andato a un altro.</li>
       </ul>
       <p><b>Aggiorna</b>, in alto a destra, ricarica l'elenco.</p>
     </div>
@@ -167,11 +169,11 @@
       <h2>6. Modificare un libro</h2>
       <ol class="passi">
         <li>Scheda <b>Modifica</b>: scrivi un pezzo del titolo, l'autore o il codice (L0123).</li>
-        <li>Tocca il libro: si apre la stessa scheda di Aggiungi, con in più <b>ISBN</b> e <b>Stato</b>.</li>
+        <li>Tocca il libro: si apre la stessa scheda di Aggiungi, con in più l'<b>ISBN</b> e lo stato del libro.</li>
         <li>Correggi quello che serve (scaffale sbagliato, autore, copertina nuova) e tocca <span class="tasto">Salva nel catalogo</span>. <span class="tasto">Ripristina</span> rimette i dati com'erano prima delle tue modifiche.</li>
       </ol>
       <p><b>Rimuovi dal catalogo</b> (in basso a sinistra): per un libro perso, rovinato o regalato. Ti chiede il motivo, facoltativo. Il libro sparisce dal sito ma resta in un elenco a parte nel foglio («Rimossi»): se serve, il gestore dell'app lo recupera.</p>
-      <p class="nota">Lo <b>Stato</b> (disponibile, prenotato, in prestito) di solito non va toccato: lo cambiano da soli i tasti della scheda Prestiti. Usalo solo per correggere un errore.</p>
+      <p class="nota">Lo <b>stato</b> (disponibile, prenotato, in prestito) qui si legge soltanto: lo cambiano i prestiti. Se il libro è disponibile, <b>Registra un prestito</b> apre il modulo per segnare a chi lo dai.</p>
     </div>
     <figure class="telefono"><img src="img/modifica.png" alt="La ricerca nella scheda Modifica" loading="lazy"><figcaption>Modifica: cerca il libro</figcaption></figure>
   </section>
@@ -224,7 +226,7 @@
       <details><summary>La fotocamera non si apre.</summary><p>Probabilmente il permesso è stato negato. Nelle impostazioni del browser cerca «Fotocamera» e consenti l'accesso per questo sito, poi ricarica la pagina.</p></details>
       <details><summary>Ho toccato Restituito per sbaglio.</summary><p>Il prestito è in «Chiusi di recente»: tocca Riapri e torna in prestito.</p></details>
       <details><summary>Ho toccato Annulla per sbaglio.</summary><p>Il libro è tornato disponibile. Chiedi alla persona di rifare la richiesta dal sito, oppure, se passa a ritirarlo subito, tocca Riapri in «Chiusi di recente»: il prestito parte da oggi.</p></details>
-      <details><summary>Sul sito un libro ha lo stato sbagliato.</summary><p>Se c'è un prestito, sistemalo dalla scheda Prestiti. Se non c'è, apri il libro in Modifica e correggi lo Stato.</p></details>
+      <details><summary>Sul sito un libro ha lo stato sbagliato.</summary><p>Se c'è un prestito, sistemalo dalla scheda Prestiti. Se non c'è, il libro compare in Prestiti sotto «Senza prestito registrato»: tocca <b>Registra a chi</b> se è davvero fuori, <b>È sullo scaffale</b> se è tornato.</p></details>
       <details><summary>Ho cambiato un libro ma sul sito non lo vedo.</summary><p>Ricarica la pagina del catalogo (sul telefono, tira giù la pagina). Se dopo qualche minuto non cambia, avvisa il gestore dell'app.</p></details>
       <details><summary>Tutto il resto.</summary><p>Scrivi al gestore dell'app: i dati sono in un foglio Google che gestisce lui, e ogni modifica fatta dall'area riservata resta registrata.</p></details>
     </div>

@@ -110,6 +110,8 @@ Elenco delle categorie/scaffali (usato per la convalida e restituito al frontend
 | `miei` | POST | `chiave` | prestiti e preferiti di quella chiave (con dati del libro), `nome`, `oggi` |
 | `preferito` | POST | `chiave, id_libro, attivo` | aggiunge/toglie la riga in Preferiti |
 | `impostazioni` | POST | `password`, facoltativi `salva` + `EMAIL_BIBLIOTECARIA, EMAIL_RISPOSTE, ORARI_RITIRO`, `prova` | legge/salva le impostazioni (proprietà dello script); con `prova` manda una mail di prova agli avvisi; restituisce anche account mittente e mail rimaste oggi |
+| `nuovoPrestito` | POST | `password, id_libro, nome`, facoltativi `telefono, email, data_ritiro` (AAAA-MM-GG) | prestito fatto di persona: riga in Prestiti già `in prestito` con scadenza, libro → `in prestito`; rifiutato se il libro ha già un prestito aperto |
+| `liberaLibro` | POST | `password, id_libro` | libro segnato fuori senza prestito aperto → `disponibile` |
 | `aggiungiLibro` | POST | `password` + campi libro | `id` assegnato |
 
 Note tecniche:
@@ -195,9 +197,9 @@ La bibliotecaria cambia solo la colonna `stato` del tab Prestiti: il trigger `on
 - [x] Scansione del codice a barre nell'area riservata (BarcodeDetector del browser, altrimenti `barcode-detector@3.2.0` da jsDelivr)
 
 ### Area riservata (admin.html) — stato attuale
-- [x] Scheda **Prestiti**: da preparare / in prestito (con ritardi in evidenza) / chiusi di recente; bottoni Consegnato, Restituito, Annulla, Riapri (`prestiti`, `cambiaPrestito`)
+- [x] Scheda **Prestiti**: da preparare / in prestito (con ritardi in evidenza) / chiusi di recente; bottoni Consegnato, Restituito, Annulla, Riapri (`prestiti`, `cambiaPrestito`); **Registra un prestito** per i libri consegnati di persona (`nuovoPrestito`); elenco "Senza prestito registrato" dei libri segnati fuori senza un prestito aperto (`liberaLibro`)
 - [x] Scheda **Aggiungi**: ISBN, scansione, collana, foto
-- [x] Scheda **Modifica**: ricerca nel catalogo, stessa scheda del libro con ISBN e stato modificabili, Rimuovi (la riga passa nel tab `Rimossi`) (`modificaLibro`)
+- [x] Scheda **Modifica**: ricerca nel catalogo, stessa scheda del libro con ISBN modificabile e stato in sola lettura (lo decidono i prestiti), Rimuovi (la riga passa nel tab `Rimossi`) (`modificaLibro`)
 - [x] Scheda **Desideri**: suggerimenti dal sito con Acquistato / Scarta (`desideri`, `cambiaDesiderio`)
 - [x] Scheda **Impostazioni** (ingranaggio): chi riceve gli avvisi (uno o più indirizzi), a chi rispondono i lettori, orari di ritiro (nella mail di conferma e nella scheda del libro sul sito); mail di prova (`impostazioni`)
 - [x] Sito: "Suggerisci un libro" in fondo alla pagina e nei risultati vuoti (`desiderio`, mail alla bibliotecaria)

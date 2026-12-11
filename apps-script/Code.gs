@@ -120,6 +120,8 @@ function doPost(e) {
       case "caricaCopertina": out = caricaCopertina_(d); break;
       case "prestiti":      out = prestiti_(d); break;
       case "cambiaPrestito": out = cambiaPrestito_(d); break;
+      case "nuovoPrestito": out = nuovoPrestito_(d); break;
+      case "liberaLibro":   out = liberaLibro_(d); break;
       case "modificaLibro": out = modificaLibro_(d); break;
       case "desiderio":     out = desiderio_(d); break;
       case "desideri":      out = desideri_(d); break;
@@ -404,7 +406,70 @@ function prestiti_(d) {
   const chiusi = tutti.filter(r => ["richiesto", "in prestito"].indexOf(String(r.stato).trim()) < 0).slice(-30).reverse();
   const campi = ["id_prestito", "id_libro", "titolo", "nome", "email", "telefono", "data_richiesta", "data_ritiro", "data_restituzione", "stato", "scadenza"];
   const pulito = r => { const o = {}; campi.forEach(k => { o[k] = formatta_(r[k]); }); return o; };
-  return { ok: true, aperti: aperti.map(pulito), chiusi: chiusi.map(pulito), oggi: formatta_(new Date()) };
+  // libri che il catalogo dà per prenotati o in prestito, ma senza un prestito aperto: non si sa chi li ha
+  const conPrestito = {}; aperti.forEach(r => { conPrestito[String(r.id_libro).trim()] = true; });
+  const senza = leggiTab_("Libri")
+    .filter(l => String(l.titolo || "").trim() && STATI_APERTI.indexOf(statoLibroOccupato_(l.stato)) >= 0 && !conPrestito[String(l.id).trim()])
+    .map(l => ({ id_libro: formatta_(l.id), titolo: formatta_(l.titolo), autori: formatta_(l.autori), stato: formatta_(l.stato) }));
+  return { ok: true, aperti: aperti.map(pulito), chiusi: chiusi.map(pulito), senza: senza, oggi: formatta_(new Date()) };
+}
+
+const STATI_APERTI = ["richiesto", "in prestito"];
+// stato del libro → stato del prestito che dovrebbe esserci ("prenotato" corrisponde a un prestito "richiesto")
+function statoLibroOccupato_(stato) { const s = String(stato || "").trim(); return s === "prenotato" ? "richiesto" : s; }
+// il prestito aperto (richiesto o in prestito) di un libro, se c'è; "tranne" esclude un id_prestito
+function prestitoAperto_(idLibro, tranne) {
+  return leggiTab_("Prestiti").find(r => String(r.id_libro).trim() === String(idLibro).trim() &&
+    STATI_APERTI.indexOf(String(r.stato).trim()) >= 0 && String(r.id_prestito).trim() !== String(tranne || "")) || null;
+}
+
+// Prestito fatto di persona, registrato dall'area riservata: riga in Prestiti già "in prestito", con chi ha il libro
+// e da quando (anche una data passata, per i prestiti già in corso). Il libro passa a "in prestito".
+function nuovoPrestito_(d) {
+  verificaPassword_(d.password);
+  const nome = pulisci_(d.nome, 120), email = pulisci_(d.email, 200), telefono = pulisci_(d.telefono, 40);
+  if (!nome) throw new Error("Scrivi il nome di chi prende il libro.");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("L'indirizzo email non sembra giusto: controllalo.");
+  let ritiro = new Date();
+  if (d.data_ritiro) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d.data_ritiro));
+    if (m) ritiro = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+    if (!m || isNaN(ritiro.getTime())) throw new Error("La data di consegna non è valida.");
+    if (ritiro.getTime() > Date.now() + 86400000) throw new Error("La data di consegna non può essere nel futuro.");
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Il foglio è occupato: riprova tra qualche secondo.");
+  try {
+    const libro = leggiTab_("Libri").find(r => String(r.id).trim() === String(d.id_libro || "").trim());
+    if (!libro) throw new Error("Libro non trovato nel catalogo: ricarica la pagina.");
+    const aperto = prestitoAperto_(libro.id);
+    if (aperto) throw new Error(String(aperto.stato).trim() === "richiesto"
+      ? "Questo libro è già stato chiesto da " + aperto.nome + ": nella scheda Prestiti usa Consegnato (o Annulla)."
+      : "Questo libro risulta già in prestito a " + aperto.nome + ": prima segnalo come restituito.");
+    const id = prossimoIdPrestito_(), scad = scadenza_(ritiro);
+    scriviRiga_("Prestiti", {
+      id_prestito: id, id_libro: libro.id, titolo: libro.titolo, nome: nome, email: email, telefono: telefono,
+      data_richiesta: ritiro, data_ritiro: ritiro, stato: "in prestito", scadenza: scad
+    });
+    impostaStatoLibro_(libro.id, "in prestito");
+    log_("nuovoPrestito", id, libro.id + " «" + libro.titolo + "» — " + nome);
+    cacheSvuota_("catalogo");
+    return { ok: true, id: id, scadenza: formatta_(scad) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Libro segnato come prenotato o in prestito senza un prestito registrato, che in realtà è sullo scaffale.
+function liberaLibro_(d) {
+  verificaPassword_(d.password);
+  const id = String(d.id_libro || "").trim();
+  const aperto = prestitoAperto_(id);
+  if (aperto) throw new Error("Per questo libro c'è un prestito aperto (" + aperto.nome + "): chiudilo dalla scheda Prestiti.");
+  if (!impostaStatoLibro_(id, "disponibile")) throw new Error("Libro non trovato: ricarica la pagina.");
+  log_("liberaLibro", id, "rimesso disponibile");
+  cacheSvuota_("catalogo");
+  return { ok: true };
 }
 
 // Cambio di stato dall'area riservata (stessa logica delle modifiche a mano nel foglio).
@@ -420,6 +485,13 @@ function cambiaPrestito_(d) {
   const i = ids.indexOf(String(d.id_prestito || "").trim());
   if (i < 0) throw new Error("Prestito non trovato.");
   const riga = i + 2;
+  // riapertura di un prestito chiuso: solo se nel frattempo il libro non è stato chiesto o prestato a un altro
+  const prima = String(sh.getRange(riga, cStato).getValue()).trim();
+  if (STATI_APERTI.indexOf(stato) >= 0 && STATI_APERTI.indexOf(prima) < 0) {
+    const altro = prestitoAperto_(sh.getRange(riga, indice_(sh, "id_libro")).getValue(), ids[i]);
+    if (altro) throw new Error("Non si può riaprire: nel frattempo il libro è stato " +
+      (String(altro.stato).trim() === "richiesto" ? "chiesto da " : "prestato a ") + altro.nome + ".");
+  }
   sh.getRange(riga, cStato).setValue(stato);
   applicaStatoPrestito_(sh, riga, stato);
   cacheSvuota_("catalogo");
@@ -438,6 +510,8 @@ function applicaStatoPrestito_(sh, riga, stato) {
     sh.getRange(riga, c("data_ritiro")).setValue(oggi);
     if (c("scadenza")) sh.getRange(riga, c("scadenza")).setValue(scadenza_(oggi));
   }
+  // prestito riaperto: la vecchia data di restituzione non vale più
+  if (STATI_APERTI.indexOf(stato) >= 0 && c("data_restituzione") && sh.getRange(riga, c("data_restituzione")).getValue()) sh.getRange(riga, c("data_restituzione")).setValue("");
   if (stato === "restituito" && c("data_restituzione") && !sh.getRange(riga, c("data_restituzione")).getValue()) sh.getRange(riga, c("data_restituzione")).setValue(oggi);
   impostaStatoLibro_(idLibro, libroPer[stato]);
   log_("stato prestito", sh.getRange(riga, c("id_prestito")).getValue(), idLibro + " → " + stato);
@@ -446,6 +520,7 @@ function applicaStatoPrestito_(sh, riga, stato) {
 // ---- Area riservata: modifica dei libri ------------------------------------------------
 
 // Aggiorna i campi di un libro esistente (per id). Con rimuovi=true la riga passa nel tab Rimossi.
+// Lo stato non si cambia da qui: lo decidono i prestiti (scheda Prestiti, "Registra un prestito").
 function modificaLibro_(d) {
   verificaPassword_(d.password);
   const sh = tab_("Libri");
@@ -460,6 +535,8 @@ function modificaLibro_(d) {
   const c = k => testa.indexOf(k) + 1;
 
   if (d.rimuovi) {
+    const aperto = prestitoAperto_(d.id);
+    if (aperto) throw new Error("Questo libro ha un prestito aperto (" + aperto.nome + "): chiudilo prima dalla scheda Prestiti.");
     const valori = sh.getRange(riga, 1, 1, sh.getLastColumn()).getValues()[0];
     const obj = {}; testa.forEach((h, k) => { if (h) obj[h] = valori[k]; });
     obj.data_rimozione = new Date(); obj.motivo = pulisci_(d.motivo, 200);
@@ -482,7 +559,6 @@ function modificaLibro_(d) {
     categoria: categoria, copertina: /^https:\/\//.test(String(d.copertina || "")) ? pulisci_(d.copertina, 500) : "",
     trama: pulisci_(d.trama, 3000), genere: pulisci_(d.genere, 100), collana: pulisci_(d.collana, 150)
   };
-  if (d.stato && STATI_LIBRO.indexOf(String(d.stato)) >= 0) nuovi.stato = String(d.stato);
   Object.keys(nuovi).forEach(k => { if (c(k)) sh.getRange(riga, c(k)).setValue(nuovi[k]); });
   log_("modificaLibro", d.id, titolo);
   cacheSvuota_("catalogo");
