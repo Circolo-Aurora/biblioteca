@@ -30,7 +30,6 @@ biblioteca/
 ├── index.html              catalogo pubblico (CSS e JS dentro il file)
 ├── admin.html              area riservata: login, scansione/ricerca ISBN, inserimento libri
 ├── manifest.webmanifest    app "Biblioteca" (apre il catalogo)
-├── gestione.webmanifest    app "Gestione libri" (apre l'area riservata)
 ├── sw.js                   service worker: installabilità e apertura con poca rete
 ├── assets/
 │   ├── logo-aurora.png
@@ -176,10 +175,11 @@ Il tab Libri ha la colonna `collana` (mostrata nella scheda del catalogo e usata
 
 ## App installabili
 
-Il sito si installa come app dal telefono: su Android Chrome propone "Installa app" (o il pulsante in fondo alla pagina), su iPhone da Safari con Condividi → "Aggiungi alla schermata Home". Le app sono due: **Biblioteca** (catalogo) e **Gestione libri** (area riservata, icona con il "+").
+Il sito si installa come app dal telefono: su Android Chrome propone "Installa app" (o il pulsante in fondo alla pagina), su iPhone da Safari con Condividi → "Aggiungi alla schermata Home". L'app è una sola, **Biblioteca**; l'area riservata aggiunta alla Home da iPhone prende l'icona con il "+".
 
 - Le pagine HTML arrivano sempre dalla rete se c'è; immagini, icone, font e lettore di codici a barre restano salvati nel telefono.
 - Se si cambiano immagini o icone, aumentare `VERSIONE` in `sw.js`.
+- L'icona dell'app (la sola C rossa su carta beige). Se la si cambia, dare ai file **un nome nuovo** e aggiornare `manifest.webmanifest` e i `<link>` delle pagine: su Android Chrome confronta il manifest all'apertura dell'app (circa una volta al giorno) e sostituisce da solo l'icona sulla schermata Home, in genere entro qualche giorno; su iPhone l'icona resta quella del momento dell'installazione e cambia solo togliendo l'app dalla Home e aggiungendola di nuovo.
 
 ## Regole del prestito
 
