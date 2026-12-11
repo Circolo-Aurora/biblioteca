@@ -679,7 +679,7 @@ function disegnaPrestiti(aperti, chiusi, senza, daRiconsegnare) {
       daRiconsegnare.map(l => `<div class="prestito-riga" data-libro="${esc(l.id_libro)}">
         <div><div class="t">${esc(l.titolo)} <small style="color:var(--grigio);font-weight:400">${esc(l.id_libro)}</small></div>
         ${l.autori ? `<div class="chi">${esc(l.autori)}</div>` : ""}${delSocio(l, false)}</div>
-        <div class="az"><button class="bottone chiaro" type="button" data-ripreso>Ripreso dal socio</button></div></div>`).join("") + `</section>`;
+        <div class="az"><button class="bottone chiaro" type="button" data-ripreso>L&#39;ha ripreso</button></div></div>`).join("") + `</section>`;
   }
   $("#prestiti").innerHTML = h;
 }
