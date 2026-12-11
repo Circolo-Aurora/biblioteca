@@ -72,6 +72,17 @@ h2{font:400 2rem/1.05 var(--mano);margin:0 0 6px}
 .prestito-riga .az .bottone{padding:7px 12px;font-size:.9rem}
 .prestito-riga.chiuso{opacity:.7}
 .vuoto{margin:8px 0 0;color:var(--grigio)}
+/* libri dei soci */
+.prestito-riga .del-socio{font-size:.9rem;margin-top:3px;padding:5px 8px;border-radius:8px;background:var(--rosa)}
+.prestito-riga .del-socio a{color:var(--inchiostro)}
+.socio-box{display:grid;gap:10px;margin:0;padding:12px;border:0;border-radius:12px;background:var(--rosa)}
+.socio-box .nuovo{display:grid;gap:10px}
+.soci{margin:26px 0 0;padding-top:16px;border-top:1.5px solid var(--rosa-scuro)}
+.soci h3{font:400 1.45rem/1.1 var(--mano);margin:0 0 4px}
+.soci ul{list-style:none;margin:8px 0 12px;padding:0}
+.soci li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-top:1px solid var(--rosa-scuro)}
+.soci li span{color:var(--grigio);font-size:.9rem}
+.soci form{display:grid;gap:10px;padding:14px;border-radius:12px;background:var(--rosa)}
 /* prestito registrato a mano */
 .nuovo-prestito{margin:0 0 6px;padding:14px;border-radius:12px;background:var(--rosa)}
 .nuovo-prestito h3{font:400 1.45rem/1.1 var(--mano);margin:0}
@@ -303,6 +314,29 @@ form{display:grid;gap:12px}
         <button class="bottone" type="submit">Salva</button>
       </div>
     </form>
+    <div class="soci">
+      <h3>Soci che prestano i loro libri</h3>
+      <p class="aiuto" style="margin:0">Tocca un nome per correggere i dati. Un socio nuovo si aggiunge anche mentre inserisci il suo primo libro.</p>
+      <ul id="lista-soci"></ul>
+      <div class="a-destra"><button class="bottone chiaro piccolo" type="button" id="apri-socio">+ Nuovo socio</button></div>
+      <form id="form-socio" hidden novalidate>
+        <input type="hidden" name="nome_pubblico">
+        <div class="due-pari">
+          <label>Nome<input name="nome" autocomplete="off"></label>
+          <label>Cognome<input name="cognome" autocomplete="off"></label>
+        </div>
+        <div class="due-pari">
+          <label>Telefono<input name="telefono" type="tel" inputmode="tel" autocomplete="off"></label>
+          <label>Email<input name="email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        </div>
+        <label>Note<input name="note" autocomplete="off"></label>
+        <p class="esito" id="esito-socio" aria-live="polite"></p>
+        <div class="impostazioni-azioni">
+          <button class="link" type="button" id="annulla-socio">Annulla</button>
+          <button class="bottone" type="submit">Salva</button>
+        </div>
+      </form>
+    </div>
   </section>
 
   <!-- AGGIUNGI / scheda del libro (usata anche per la modifica) -->
@@ -356,9 +390,28 @@ form{display:grid;gap:12px}
         <label>Editore<input name="editore" autocomplete="off"></label>
         <label>Anno<input name="anno" inputmode="numeric" maxlength="4" autocomplete="off"></label>
       </div>
-      <label>Scaffale<select name="categoria"><option value="">Scegli lo scaffale…</option></select></label>
-      <label class="solo-modifica">ISBN<input name="isbn_visibile" inputmode="numeric" autocomplete="off"></label>
+      <label><span id="etichetta-scaffale">Scaffale</span><select name="categoria"><option value="">Scegli lo scaffale…</option></select></label>
+      <fieldset class="socio-box">
+        <label>Di chi è il libro<select name="proprietario"><option value="">Della biblioteca</option><option value="+">+ Nuovo socio…</option></select></label>
+        <div class="nuovo" id="nuovo-socio" hidden>
+          <div class="due-pari">
+            <label>Nome<input name="socio_nome" autocomplete="off"></label>
+            <label>Cognome<input name="socio_cognome" autocomplete="off"></label>
+          </div>
+          <div class="due-pari">
+            <label>Telefono<input name="socio_telefono" type="tel" inputmode="tel" autocomplete="off"></label>
+            <label>Email<input name="socio_email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          </div>
+          <p class="aiuto">Sul sito compare solo il nome con l'iniziale del cognome (es. «Massimo S.»). Serve almeno un contatto.</p>
+        </div>
+        <div class="nuovo" id="socio-opzioni" hidden>
+          <label>Dove si trova ora<select name="dove"><option value="a casa">A casa del socio</option><option value="in biblioteca">In biblioteca</option></select></label>
+          <label class="spunta solo-modifica"><input type="checkbox" name="pausa"> In pausa: per ora il socio non lo presta</label>
+          <p class="aiuto">Per i libri dei soci lo scaffale vale come genere: sul sito non compare la mappa, ma «Lo presta …, socio del circolo».</p>
+        </div>
+      </fieldset>
       <p class="stato-libro solo-modifica" id="stato-libro"></p>
+      <label class="solo-modifica">ISBN<input name="isbn_visibile" inputmode="numeric" autocomplete="off"></label>
       <label>Trama <textarea name="trama" rows="4"></textarea></label>
       <input type="hidden" name="isbn"><input type="hidden" name="copertina"><input type="hidden" name="collana"><input type="hidden" name="id"><input type="hidden" name="genere">
       <div class="azioni">
@@ -474,6 +527,24 @@ const accesso = $("#form-accesso");
 function riempiScaffali(categorie) {
   libro.categoria.innerHTML = `<option value="">Scegli lo scaffale…</option>` + (categorie || []).map(c => `<option>${esc(c)}</option>`).join("");
 }
+// Soci che prestano i propri libri: { nome_pubblico, nome, cognome, email, telefono, note }
+let PERSONE = [];
+function riempiSoci(persone, scelto) {
+  if (persone) PERSONE = persone;
+  const prima = scelto ?? libro.proprietario.value;
+  libro.proprietario.innerHTML = `<option value="">Della biblioteca</option>` +
+    [...new Set([...PERSONE.map(p => p.nome_pubblico), ...(prima && prima !== "+" ? [prima] : [])])]   // il proprietario del libro aperto c'è sempre, anche se l'elenco non è ancora arrivato
+      .sort((a, b) => a.localeCompare(b, "it")).map(n => `<option>${esc(n)}</option>`).join("") +
+    `<option value="+">+ Nuovo socio…</option>`;
+  libro.proprietario.value = [...libro.proprietario.options].some(o => o.value === prima) ? prima : "";
+  mostraSocio();
+}
+function mostraSocio() {
+  const v = libro.proprietario.value;
+  $("#nuovo-socio").hidden = v !== "+";
+  $("#socio-opzioni").hidden = !v;
+  $("#etichetta-scaffale").textContent = v ? "Genere (scaffale)" : "Scaffale";
+}
 function apriGestione(password) {
   PASSWORD = password;
   $("#accesso").hidden = true;
@@ -495,7 +566,7 @@ function tornaAlLogin(messaggio) {
 // con la password già salvata: si entra subito e il server la controlla in sottofondo (insieme agli scaffali)
 async function caricaScaffali() {
   const r = await invia({ azione: "login", password: PASSWORD });
-  if (r.ok) riempiScaffali(r.categorie);
+  if (r.ok) { riempiScaffali(r.categorie); riempiSoci(r.persone || []); }
   else if (/password/i.test(r.errore || "")) tornaAlLogin("La password è cambiata: scrivila di nuovo.");
   return r;
 }
@@ -513,7 +584,7 @@ async function entra(password, silenzioso) {
     return;
   }
   memoria.salva(password, accesso.ricorda.checked);
-  riempiScaffali(r.categorie);
+  riempiScaffali(r.categorie); riempiSoci(r.persone || []);
   apriGestione(password);
 }
 
@@ -558,12 +629,17 @@ async function caricaPrestiti() {
   if (!r.ok) { esito.className = "esito errore"; esito.textContent = r.errore || "Non riesco a leggere i prestiti."; return; }
   esito.textContent = "";
   OGGI = r.oggi || OGGI;
-  disegnaPrestiti(r.aperti, r.chiusi, r.senza || []);
+  disegnaPrestiti(r.aperti, r.chiusi, r.senza || [], r.daRiconsegnare || []);
 }
 
 let SENZA = [];   // libri segnati fuori nel catalogo ma senza un prestito aperto
-function disegnaPrestiti(aperti, chiusi, senza) {
-  SENZA = senza;
+let RICONSEGNA = [];   // libri dei soci fermi in biblioteca, senza un prestito aperto
+function disegnaPrestiti(aperti, chiusi, senza, daRiconsegnare) {
+  SENZA = senza; RICONSEGNA = daRiconsegnare;
+  // riga in più per i libri dei soci: di chi è, come contattarlo, dove si trova il libro
+  const contatto = x => esc(x.contatto || "").replace(/[^\s·]+@[^\s·]+/g, m => `<a href="mailto:${m}">${m}</a>`);
+  const delSocio = (p, aperto) => !p.proprietario ? "" : `<div class="del-socio">Libro di <b>${esc(p.proprietario)}</b>${p.contatto ? ` (${contatto(p)})` : ""}${
+    !aperto ? "" : p.stato === "richiesto" ? (p.dove === "in biblioteca" ? ": è già in biblioteca." : ": è a casa sua, va avvisato perché lo porti in biblioteca.") : ""}</div>`;
   const richiesti = aperti.filter(p => p.stato === "richiesto");
   const inCorso = aperti.filter(p => p.stato === "in prestito").sort((a, b) => String(a.scadenza).localeCompare(String(b.scadenza)));
   const scaduti = inCorso.filter(p => p.scadenza && p.scadenza < OGGI);
@@ -571,7 +647,7 @@ function disegnaPrestiti(aperti, chiusi, senza) {
   $("#n-prestiti").textContent = n; $("#n-prestiti").hidden = !n;
   const chi = p => `<div class="chi">${esc(p.nome)}${p.telefono ? ` · <a href="tel:${esc(p.telefono.replace(/\s+/g, ""))}">${esc(p.telefono)}</a>` : ""}${p.email ? ` · <a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ""}</div>`;
   const riga = (p, quando, azioni, cls = "") => `<div class="prestito-riga ${cls}" data-id="${esc(p.id_prestito)}">
-      <div><div class="t">${esc(p.titolo)} <small style="color:var(--grigio);font-weight:400">${esc(p.id_libro)}</small></div>${chi(p)}${quando}</div>
+      <div><div class="t">${esc(p.titolo)} <small style="color:var(--grigio);font-weight:400">${esc(p.id_libro)}</small></div>${chi(p)}${quando}${delSocio(p, cls !== "chiuso")}</div>
       <div class="az">${azioni}</div></div>`;
   const b = (stato, testo, chiaro) => `<button class="bottone ${chiaro ? "chiaro" : ""}" type="button" data-stato="${stato}">${testo}</button>`;
   let h = "";
@@ -584,7 +660,8 @@ function disegnaPrestiti(aperti, chiusi, senza) {
         <div class="az"><button class="bottone" type="button" data-registra>Registra a chi</button><button class="bottone chiaro" type="button" data-libera>È sullo scaffale</button></div></div>`).join("") + `</section>`;
   }
   h += `<section class="gruppo"><h3>Da preparare <small>${richiesti.length}</small></h3>`;
-  h += richiesti.length ? richiesti.map(p => riga(p, `<div class="quando">richiesto il ${dataIt(p.data_richiesta)}</div>`, b("in prestito", "Consegnato") + b("annullato", "Annulla", true))).join("") : `<p class="vuoto">Nessuna richiesta in attesa.</p>`;
+  h += richiesti.length ? richiesti.map(p => riga(p, `<div class="quando">richiesto il ${dataIt(p.data_richiesta)}</div>`, b("in prestito", "Consegnato") +
+    (p.proprietario && p.dove !== "in biblioteca" ? `<button class="bottone chiaro" type="button" data-arrivato="${esc(p.id_libro)}">È arrivato</button>` : "") + b("annullato", "Annulla", true))).join("") : `<p class="vuoto">Nessuna richiesta in attesa.</p>`;
   h += `</section><section class="gruppo"><h3>In prestito <small>${inCorso.length}${scaduti.length ? `, ${scaduti.length} in ritardo` : ""}</small></h3>`;
   h += inCorso.length ? inCorso.map(p => {
     const d = p.scadenza ? giorni(p.scadenza, OGGI) : null;
@@ -596,10 +673,33 @@ function disegnaPrestiti(aperti, chiusi, senza) {
     h += `<section class="gruppo"><h3>Chiusi di recente <small>${chiusi.length}</small></h3>` + chiusi.map(p =>
       riga(p, `<div class="quando">${p.stato === "restituito" ? "restituito il " + dataIt(p.data_restituzione) : "annullato"}</div>`, b(p.stato === "annullato" ? "richiesto" : "in prestito", "Riapri", true), "chiuso")).join("") + `</section>`;
   }
+  if (daRiconsegnare.length) {
+    h += `<section class="gruppo"><h3>Libri dei soci in biblioteca <small>${daRiconsegnare.length}</small></h3>
+      <p class="vuoto">Nessuno li ha chiesti: il socio può riprenderli, oppure restano qui per il prossimo lettore.</p>` +
+      daRiconsegnare.map(l => `<div class="prestito-riga" data-libro="${esc(l.id_libro)}">
+        <div><div class="t">${esc(l.titolo)} <small style="color:var(--grigio);font-weight:400">${esc(l.id_libro)}</small></div>
+        ${l.autori ? `<div class="chi">${esc(l.autori)}</div>` : ""}${delSocio(l, false)}</div>
+        <div class="az"><button class="bottone chiaro" type="button" data-ripreso>Ripreso dal socio</button></div></div>`).join("") + `</section>`;
+  }
   $("#prestiti").innerHTML = h;
 }
 
 $("#prestiti").addEventListener("click", async e => {
+  // libri dei soci: arrivato in biblioteca / ripreso dal socio
+  const arr = e.target.closest("button[data-arrivato]"), rip = e.target.closest("button[data-ripreso]");
+  if (arr || rip) {
+    const id = arr ? arr.dataset.arrivato : rip.closest(".prestito-riga").dataset.libro;
+    const l = rip && RICONSEGNA.find(x => x.id_libro === id);
+    if (rip && !confirm(`${l ? l.proprietario : "Il socio"} ha ripreso «${l ? l.titolo : id}»? Sul sito risulta di nuovo a casa sua.`)) return;
+    const esito = $("#esito-prestiti");
+    (arr || rip).disabled = true;
+    const r = await invia({ azione: "spostaLibro", password: PASSWORD, id_libro: id, dove: arr ? "in biblioteca" : "a casa" });
+    if (!r.ok) { esito.className = "esito errore"; esito.textContent = r.errore || "Non riesco a segnarlo."; (arr || rip).disabled = false; return; }
+    const c = (CATALOGO || []).find(x => x.id === id); if (c) c.dove = arr ? "in biblioteca" : "a casa";
+    await caricaPrestiti();
+    esito.className = "esito ok"; esito.textContent = arr ? "Segnato: il libro è in biblioteca. Ora puoi avvisare chi l'ha chiesto." : "Segnato: il libro è tornato dal socio.";
+    return;
+  }
   const reg = e.target.closest("button[data-registra]"), lib = e.target.closest("button[data-libera]");
   if (reg || lib) {
     const l = SENZA.find(x => x.id_libro === (reg || lib).closest(".prestito-riga").dataset.libro); if (!l) return;
@@ -719,7 +819,47 @@ function mostraImpostazioni(r) {
   formImp.EMAIL_RISPOSTE.placeholder = (r.EMAIL_BIBLIOTECARIA || "").split(",")[0].trim();
   $("#info-mail").textContent = `Le mail partono dall'account ${r.mittente}${r.quota !== undefined ? `; oggi se ne possono mandare ancora ${r.quota}` : ""}.`;
 }
+/* ---------- soci che prestano i loro libri (in fondo alle Impostazioni) ---------- */
+const formSocio = $("#form-socio");
+async function caricaSoci() {
+  const r = await invia({ azione: "persone", password: PASSWORD });
+  if (!r.ok) { $("#lista-soci").innerHTML = `<li><span>${esc(r.errore || "Non riesco a leggere l'elenco dei soci.")}</span></li>`; return; }
+  riempiSoci(r.persone);
+  $("#lista-soci").innerHTML = r.persone.length ? r.persone.map(p => `<li data-socio="${esc(p.nome_pubblico)}">
+      <button class="link" type="button"><b>${esc(p.nome_pubblico)}</b></button>
+      <span>${esc([p.nome + " " + p.cognome, p.telefono, p.email].filter(Boolean).join(" · "))} · ${p.libri === 1 ? "1 libro" : p.libri + " libri"}</span></li>`).join("")
+    : `<li><span>Ancora nessun socio.</span></li>`;
+}
+function apriSocio(p) {
+  formSocio.reset(); formSocio.nome_pubblico.value = p ? p.nome_pubblico : "";
+  if (p) for (const k of ["nome", "cognome", "telefono", "email", "note"]) formSocio[k].value = p[k] || "";
+  $("#esito-socio").className = "esito"; $("#esito-socio").textContent = "";
+  formSocio.hidden = false; $("#apri-socio").hidden = true;
+  formSocio.nome.focus();
+}
+$("#apri-socio").addEventListener("click", () => apriSocio(null));
+$("#annulla-socio").addEventListener("click", () => { formSocio.hidden = true; $("#apri-socio").hidden = false; });
+$("#lista-soci").addEventListener("click", e => {
+  const li = e.target.closest("li[data-socio]"); if (!li) return;
+  const p = PERSONE.find(x => x.nome_pubblico === li.dataset.socio); if (p) apriSocio(p);
+});
+formSocio.addEventListener("submit", async e => {
+  e.preventDefault();
+  const esito = $("#esito-socio");
+  const dati = { azione: "salvaPersona", password: PASSWORD, nome_pubblico: formSocio.nome_pubblico.value };
+  for (const k of ["nome", "cognome", "telefono", "email", "note"]) dati[k] = formSocio[k].value.trim();
+  if (!dati.nome || !dati.cognome || (!dati.telefono && !dati.email)) { esito.className = "esito errore"; esito.textContent = "Servono nome, cognome e almeno un contatto."; return; }
+  const fine = inAttesa(formSocio.querySelector('[type="submit"]'), "Salvo…", esito);
+  const r = await invia(dati);
+  fine();
+  if (!r.ok) { esito.className = "esito errore"; esito.textContent = r.errore || "Non riesco a salvare: riprova."; return; }
+  if (dati.nome_pubblico && r.nome_pubblico !== dati.nome_pubblico) CATALOGO = null;   // nome pubblico cambiato: il catalogo si riscarica
+  formSocio.hidden = true; $("#apri-socio").hidden = false;
+  await caricaSoci();
+});
+
 async function caricaImpostazioni() {
+  caricaSoci();
   const esito = $("#esito-impostazioni");
   esito.className = "esito"; esito.textContent = "";
   const r = await invia({ azione: "impostazioni", password: PASSWORD });
@@ -752,7 +892,7 @@ async function caricaCatalogo() {
   try {
     const d = await fetch(API_URL + "?azione=catalogo", { cache: "no-store" }).then(r => r.json());
     if (!d.ok) throw new Error(d.errore);
-    CATALOGO = (d.libri || []).map(l => ({ ...l, _t: normC([l.id, l.titolo, l.autori, l.isbn].join(" ")) }));
+    CATALOGO = (d.libri || []).map(l => ({ ...l, _t: normC([l.id, l.titolo, l.autori, l.isbn, l.proprietario].join(" ")) }));
   } catch { CATALOGO = CATALOGO || []; }
   if (primaVolta || $("#cerca-cat").value.trim()) cercaNelCatalogo();   // senza ricerca in corso resta l'eventuale messaggio ("… aggiornato")
   cercaNP();
@@ -760,7 +900,7 @@ async function caricaCatalogo() {
 }
 const rigaTrovato = l => `<li data-id="${esc(l.id)}">
       <div class="copertina" style="--c:${colore(l.categoria)}"><span class="t"></span><span class="a"></span>${l.copertina ? `<img src="${esc(l.copertina)}" alt="">` : ""}</div>
-      <div><b>${esc(l.titolo)}</b><span>${esc(l.autori || "")} · ${esc(l.categoria || "")} · ${esc(l.id)}${l.stato !== "disponibile" ? " · " + esc(l.stato) : ""}</span></div></li>`;
+      <div><b>${esc(l.titolo)}</b><span>${esc(l.autori || "")} · ${esc(l.categoria || "")} · ${esc(l.id)}${l.proprietario ? " · di " + esc(l.proprietario) : ""}${l.stato !== "disponibile" ? " · " + esc(l.stato) : ""}</span></div></li>`;
 function cercaNelCatalogo() {
   const q = normC($("#cerca-cat").value.trim());
   const parole = q.split(/\s+/).filter(Boolean);
@@ -781,8 +921,13 @@ function apriModifica(id) {
   $("#salva").textContent = "Salva le modifiche";
   for (const k of ["id", "isbn", "titolo", "autori", "editore", "anno", "categoria", "trama", "copertina", "collana", "genere"]) libro[k].value = l[k] || "";
   libro.isbn_visibile.value = l.isbn || "";
-  // lo stato non si cambia a mano: lo decidono i prestiti
-  $("#stato-libro").innerHTML = l.stato && l.stato !== "disponibile"
+  riempiSoci(null, l.proprietario || "");
+  libro.dove.value = l.dove === "in biblioteca" ? "in biblioteca" : "a casa";
+  libro.pausa.checked = l.stato === "in pausa";
+  // lo stato non si cambia a mano: lo decidono i prestiti (la pausa dei libri dei soci ha la sua spunta)
+  $("#stato-libro").innerHTML = l.stato === "in pausa"
+    ? `Stato: <b>in pausa</b>. Per rimetterlo in prestito togli la spunta «In pausa» qui sopra e salva.`
+    : l.stato && l.stato !== "disponibile"
     ? `Stato: <b>${esc(l.stato)}</b>. Si cambia dalla scheda <button class="link" type="button" data-vai-prestiti>Prestiti</button>.`
     : `Stato: <b>disponibile</b>. <button class="link" type="button" data-presta>Registra un prestito</button>`;
   disegnaAnteprima();
@@ -1238,8 +1383,10 @@ function svuotaLibro() {
   libro.isbn.value = ""; libro.copertina.value = ""; libro.collana.value = ""; libro.id.value = ""; libro.genere.value = "";   // i campi nascosti non si azzerano con reset()
   libro.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
   $("#esito-libro").textContent = "";
+  mostraSocio();
   disegnaAnteprima();
 }
+libro.proprietario.addEventListener("change", () => { mostraSocio(); if (libro.proprietario.value === "+") libro.socio_nome.focus(); });
 $("#svuota").addEventListener("click", () => {
   if (libro.id.value) { apriModifica(libro.id.value); return; }   // in modifica: ricarica i dati originali
   svuotaLibro(); $("#isbn").value = ""; $("#esito-isbn").textContent = ""; $("#isbn").focus();
@@ -1257,6 +1404,24 @@ async function salva(forza) {
     mancanti[0].focus();
     return;
   }
+  // socio nuovo: prima si registra lui (tab Persone), poi il libro con il suo nome pubblico
+  if (libro.proprietario.value === "+") {
+    const senza = [libro.socio_nome, libro.socio_cognome].filter(c => !c.value.trim());
+    if (!senza.length && !libro.socio_telefono.value.trim() && !libro.socio_email.value.trim()) senza.push(libro.socio_telefono);
+    if (senza.length) {
+      senza.forEach(c => c.setAttribute("aria-invalid", "true"));
+      esito.className = "esito errore"; esito.textContent = "Del socio servono nome, cognome e almeno un contatto.";
+      senza[0].focus();
+      return;
+    }
+    const fineSocio = inAttesa(libro.querySelector('[type="submit"]'), "Registro il socio…", esito);
+    const rs = await invia({ azione: "salvaPersona", password: PASSWORD, nome: libro.socio_nome.value.trim(), cognome: libro.socio_cognome.value.trim(),
+      telefono: libro.socio_telefono.value.trim(), email: libro.socio_email.value.trim() });
+    fineSocio();
+    if (!rs.ok) { esito.className = "esito errore"; esito.textContent = rs.errore || "Non riesco a registrare il socio: riprova."; return; }
+    riempiSoci(rs.persone, rs.nome_pubblico);
+    ["socio_nome", "socio_cognome", "socio_telefono", "socio_email"].forEach(k => { libro[k].value = ""; });
+  }
   if (caricamento) {
     const b = libro.querySelector('[type="submit"]');
     b.disabled = true; b.textContent = "Carico la foto…";
@@ -1267,6 +1432,9 @@ async function salva(forza) {
   if (modifica) libro.isbn.value = libro.isbn_visibile.value;
   const dati = modifica ? { azione: "modificaLibro", password: PASSWORD, id: libro.id.value } : { azione: "aggiungiLibro", password: PASSWORD, forza: !!forza };
   for (const k of ["isbn", "titolo", "autori", "editore", "anno", "categoria", "trama", "copertina", "collana", "genere"]) dati[k] = libro[k].value.trim();
+  dati.proprietario = libro.proprietario.value;
+  if (dati.proprietario) dati.dove = libro.dove.value;
+  if (modifica) dati.pausa = !!dati.proprietario && libro.pausa.checked;
   if (dati.copertina.startsWith("data:")) dati.copertina = "";
   if (dati.copertina.includes("default=false")) dati.copertina = dati.copertina.replace(/[?&]default=false/, "");   // l'immagine è stata verificata nell'anteprima
 
@@ -1276,8 +1444,13 @@ async function salva(forza) {
 
   if (r.ok && modifica) {
     const i = (CATALOGO || []).findIndex(x => x.id === dati.id);
-    const { password, azione, rid, ...campi } = dati;
-    if (i >= 0) CATALOGO[i] = { ...CATALOGO[i], ...campi, _t: normC([dati.id, dati.titolo, dati.autori, dati.isbn].join(" ")) };
+    const { password, azione, rid, pausa, ...campi } = dati;
+    if (i >= 0) {
+      const prima = CATALOGO[i].stato || "disponibile";
+      campi.stato = pausa && prima === "disponibile" ? "in pausa" : !pausa && prima === "in pausa" ? "disponibile" : prima;
+      if (!campi.proprietario) campi.dove = "";
+      CATALOGO[i] = { ...CATALOGO[i], ...campi, _t: normC([dati.id, dati.titolo, dati.autori, dati.isbn, dati.proprietario].join(" ")) };
+    }
     esciDaModifica(); vaiAScheda("modifica");
     $("#trovati").innerHTML = `<li><span>«${esc(dati.titolo)}» aggiornato.</span></li>`;
     $("#cerca-cat").value = "";
@@ -1288,6 +1461,8 @@ async function salva(forza) {
     $("#aggiunti").hidden = false;
     svuotaLibro();
     libro.categoria.value = dati.categoria;   // lo scaffale resta quello di prima: comodo per inserire una serie
+    libro.proprietario.value = dati.proprietario; if (dati.proprietario) libro.dove.value = dati.dove;   // e anche il socio, per inserire tutti i suoi libri di fila
+    mostraSocio();
     disegnaAnteprima();
     $("#isbn").value = "";
     $("#esito-isbn").className = "esito ok";
