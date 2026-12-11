@@ -175,7 +175,7 @@ Il tab Libri ha la colonna `collana` (mostrata nella scheda del catalogo e usata
 
 ## App installabili
 
-Il sito si installa come app dal telefono: su Android Chrome propone "Installa app" (o il pulsante in fondo alla pagina), su iPhone da Safari con Condividi → "Aggiungi alla schermata Home". L'app è una sola, **Biblioteca**; l'area riservata aggiunta alla Home da iPhone prende l'icona con il "+".
+Il sito si installa come app dal telefono: su Android Chrome propone "Installa app" (o il pulsante in fondo alla pagina), su iPhone da Safari con Condividi → "Aggiungi alla schermata Home". L'app è una sola, **Biblioteca**.
 
 - Le pagine HTML arrivano sempre dalla rete se c'è; immagini, icone, font e lettore di codici a barre restano salvati nel telefono.
 - Se si cambiano immagini o icone, aumentare `VERSIONE` in `sw.js`.
