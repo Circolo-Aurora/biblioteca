@@ -6,7 +6,7 @@
 <title>Biblioteca del Circolo ARCI Aurora — Leccio</title>
 <meta name="description" content="Il catalogo della biblioteca del Circolo ARCI Aurora di Leccio: cerca un libro e chiedilo in prestito.">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#f3e5e3">
+<meta name="theme-color" content="#f1e7d4">
 <link rel="icon" href="assets/icone/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="assets/icone/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="assets/icone/apple-touch-icon.png">
@@ -15,45 +15,49 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@1,700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --rosa:#f3e5e3;        /* carta del materiale della biblioteca */
-  --rosa-scuro:#e8d3d0;
-  --pagina:#fffaf8;      /* bianco delle schede */
-  --inchiostro:#2e2624;  /* tratto del disegno */
-  --grigio:#6f6360;
-  --rosso:#df2f3a;       /* rosso del logo Aurora */
-  --verde:#2c7a55;
-  --ambra:#a86a12;
-  --mano:'Patrick Hand','Comic Neue',cursive;
+  --carta:#f1e7d4;        /* beige dell'identità ARCIBile */
+  --carta-scura:#dccdb0;
+  --pagina:#fffaf0;      /* bianco delle schede */
+  --inchiostro:#33291c;  /* tratto del disegno */
+  --grigio:#655640; --marrone:#6f4a1d; --oliva:#47512b; --bordo:#8c7550;
+  --rosso:#a8321f;       /* segnali: scadenze, errori, avvisi */
+  --verde:#47512b;
+  --ambra:#8a5a12;
+  --titoli:'Cormorant Garamond',Georgia,'Times New Roman',serif;
   --testo:'Atkinson Hyperlegible',system-ui,sans-serif;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--rosa);color:var(--inchiostro);font:400 1rem/1.5 var(--testo)}
+body{margin:0;background:var(--carta);color:var(--inchiostro);font:400 1rem/1.5 var(--testo)}
 img{max-width:100%;display:block}
 button,input,select{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--rosso);outline-offset:2px}
+:focus-visible{outline:3px solid var(--oliva);outline-offset:2px}
 [hidden]{display:none !important}
 .contenitore{max-width:1080px;margin:0 auto;padding:0 16px}
 
 /* ---------- barra in alto (resta ferma scorrendo) ---------- */
-.testata{position:sticky;top:0;z-index:10;background:var(--rosa);border-bottom:1.5px solid var(--rosa-scuro)}
+.testata{position:sticky;top:0;z-index:10;background:var(--carta);border-bottom:1.5px solid var(--carta-scura)}
 .testata .contenitore{display:flex;align-items:center;gap:10px}
 .marchio{display:flex;align-items:center;gap:12px;height:66px;color:inherit;text-decoration:none;flex:1 1 auto;min-width:0}
 /* area personale: cerchietto "profilo" sempre in vista nell'intestazione, pallino rosso quando c'è un avviso */
-.profilo{position:relative;flex:none;width:42px;height:42px;border-radius:50%;border:1.5px solid var(--inchiostro);background:#fff;padding:0;cursor:pointer;display:grid;place-items:center;color:var(--inchiostro)}
+.profilo{position:relative;flex:none;width:42px;height:42px;border-radius:50%;border:1.5px solid var(--bordo);background:var(--pagina);padding:0;cursor:pointer;display:grid;place-items:center;color:var(--inchiostro)}
 .profilo svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .testata .contenitore{gap:8px}
-.domanda{text-decoration:none;font:400 1.6rem/1 var(--mano);padding-bottom:2px}
+.domanda{text-decoration:none;font:700 1.25rem/1 var(--testo)}
 @media (max-width:600px){.marchio .disegno{display:none}}   /* sul telefono il posto va ai due bottoni */
 @media (max-width:380px){.profilo{width:38px;height:38px}.marchio{gap:8px}}
-.profilo .punto{position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:var(--rosso);border:2px solid var(--rosa)}
+.profilo .punto{position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:var(--rosso);border:2px solid var(--carta)}
 .profilo .punto[hidden]{display:none}
 .marchio img{height:46px;width:auto;flex:none}
 .marchio .disegno{flex:0 1 auto;min-width:0;object-fit:contain;object-position:left center}
-.marchio h1{font:400 clamp(1.35rem,6vw,2.2rem)/1 var(--mano);margin:0;white-space:nowrap;letter-spacing:.01em}
+.marchio h1{font:italic 700 clamp(1.5rem,6.6vw,2.6rem)/.95 var(--titoli);margin:0;white-space:nowrap;color:var(--marrone);}
+.marchio h1 span{color:var(--oliva)}
+@media (max-width:600px){.marchio h1 span{display:block}}
+.riga>h2,.titolo-risultati,.scheda h2,.miei-gruppo h3,.messaggio h2,.titolo-desiderio,form.richiesta h3{color:var(--marrone)}
+.dove h3{color:var(--oliva)}
 @media (min-width:760px){
   .marchio{height:84px;gap:18px}
   .marchio img{height:60px}
@@ -64,9 +68,9 @@ button,input,select{font:inherit;color:inherit}
 /* ---------- ricerca e filtri ---------- */
 .ricerca{position:relative;margin:16px 0 14px;max-width:640px}
 .ricerca svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:22px;height:22px;stroke:var(--inchiostro)}
-.ricerca input{width:100%;padding:13px 44px 13px 46px;border:2px solid var(--inchiostro);border-radius:12px;background:var(--pagina);font-size:1.08rem}
-.ricerca input::placeholder{color:#8d817e}
-.ricerca input:focus-visible{outline:2px solid var(--inchiostro);outline-offset:2px}
+.ricerca input{width:100%;padding:13px 44px 13px 46px;border:2px solid var(--bordo);border-radius:12px;background:var(--pagina);font-size:1.08rem}
+.ricerca input::placeholder{color:#7d6f5a}
+.ricerca input:focus-visible{outline:2px solid var(--bordo);outline-offset:2px}
 .ricerca input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
 .ricerca .svuota{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;width:36px;height:36px;border-radius:8px;font-size:1.4rem;line-height:1;cursor:pointer;color:var(--grigio)}
 .ricerca .svuota[hidden]{display:none}
@@ -74,39 +78,39 @@ button,input,select{font:inherit;color:inherit}
 
 /* ---------- home a righe ---------- */
 .righe{display:grid;grid-template-columns:minmax(0,1fr);padding:8px 0 40px}
-.riga{padding:18px 0 14px;border-top:1.5px solid var(--rosa-scuro)}
+.riga{padding:18px 0 14px;border-top:1.5px solid var(--carta-scura)}
 .riga:first-child{border-top:0;padding-top:12px}
 .riga{min-width:0}
-.riga h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:400 1.3rem/1.1 var(--mano)}
+.riga h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:italic 700 1.53rem/1.1 var(--titoli)}
 .riga h2 small{font:400 .88rem/1 var(--testo);color:var(--grigio);margin-left:2px}
 .riga h2 a{margin-left:auto;font:400 .95rem/1 var(--testo);color:var(--inchiostro);white-space:nowrap}
 .riga ul{list-style:none;margin:0 -16px;padding:4px 16px 8px;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .riga ul::-webkit-scrollbar{display:none}
 .riga li{flex:0 0 31%;max-width:150px;scroll-snap-align:start}
 @media (min-width:600px){.riga li{flex-basis:132px}}
-.riga .ancora{display:flex;align-items:center;justify-content:center;text-align:center;aspect-ratio:2/3;border:1.5px dashed var(--inchiostro);border-radius:2px 5px 5px 2px;
-  font:400 1.1rem/1.2 var(--mano);color:var(--inchiostro);text-decoration:none;padding:10px;background:transparent}
+.riga .ancora{display:flex;align-items:center;justify-content:center;text-align:center;aspect-ratio:2/3;border:1.5px dashed var(--bordo);border-radius:2px 5px 5px 2px;
+  font:italic 700 1.3rem/1.2 var(--titoli);color:var(--marrone);text-decoration:none;padding:10px;background:transparent}
 @media (min-width:760px){.riga ul{margin:0;padding:4px 0 8px;scroll-padding-inline:0}}
 
 /* ---------- risultati ---------- */
 .testa-risultati{padding-top:14px}
 .indietro{border:0;background:none;padding:0;cursor:pointer;color:var(--grigio);text-decoration:underline;font-size:.95rem}
-.titolo-risultati{margin:6px 0 2px;font:400 2.1rem/1.05 var(--mano)}
+.titolo-risultati{margin:6px 0 2px;font:italic 700 2.48rem/1.05 var(--titoli)}
 .titolo-risultati small{font:400 1rem/1 var(--testo);color:var(--grigio);margin-left:8px}
 .scaffali{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 12px;margin:0 -16px;scrollbar-width:none;scroll-padding-inline:16px}
 .scaffali::-webkit-scrollbar{display:none}
-.scaffali button{flex:none;border:1.5px solid var(--inchiostro);background:transparent;border-radius:8px;padding:3px 12px 4px;font:400 1.1rem/1.3 var(--mano);cursor:pointer;white-space:nowrap}
-.scaffali button[aria-pressed="true"]{background:var(--inchiostro);color:var(--pagina)}
+.scaffali button{flex:none;border:1.5px solid var(--bordo);background:transparent;border-radius:8px;padding:3px 12px 4px;font:italic 700 1.3rem/1.3 var(--titoli);cursor:pointer;white-space:nowrap}
+.scaffali button[aria-pressed="true"]{background:var(--oliva);border-color:var(--oliva);color:var(--pagina)}
 @media (min-width:760px){.scaffali{flex-wrap:wrap;overflow:visible;margin:0;padding:10px 0 12px}}
 
-.barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:8px 0 14px;border-bottom:1.5px solid var(--rosa-scuro)}
+.barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:8px 0 14px;border-bottom:1.5px solid var(--carta-scura)}
 .barra label{display:inline-flex;align-items:center;gap:8px}
 .interruttore{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
-.interruttore input{appearance:none;width:40px;height:24px;border-radius:12px;background:var(--rosa-scuro);border:1.5px solid var(--inchiostro);position:relative;cursor:pointer;margin:0;transition:background .15s}
-.interruttore input::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--pagina);border:1.5px solid var(--inchiostro);transition:transform .15s}
+.interruttore input{appearance:none;width:40px;height:24px;border-radius:12px;background:var(--carta-scura);border:1.5px solid var(--bordo);position:relative;cursor:pointer;margin:0;transition:background .15s}
+.interruttore input::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--pagina);border:1.5px solid var(--bordo);transition:transform .15s}
 .interruttore input:checked{background:var(--verde)}
 .interruttore input:checked::after{transform:translateX(16px)}
-.barra select{border:1.5px solid var(--inchiostro);border-radius:8px;background:var(--pagina);padding:4px 8px;margin-left:auto}
+.barra select{border:1.5px solid var(--bordo);border-radius:8px;background:var(--pagina);padding:4px 8px;margin-left:auto}
 .conteggio{flex-basis:100%;color:var(--grigio);font-size:.92rem}
 @media (min-width:760px){.barra select{margin-left:0}.conteggio{flex-basis:auto;margin-left:auto;font-size:1rem}}
 
@@ -122,46 +126,46 @@ button,input,select{font:inherit;color:inherit}
 /* copertina: immagine se c'è, altrimenti disegnata col colore dello scaffale.
    Il testo si ridimensiona con la larghezza della copertina (unità cqi). */
 .copertina{position:relative;container-type:inline-size;aspect-ratio:2/3;border-radius:2px 5px 5px 2px;overflow:hidden;color:var(--inchiostro);
-  background:color-mix(in srgb,var(--c,#888) 16%,var(--pagina));border:1.5px solid var(--inchiostro);box-shadow:2px 3px 0 var(--rosa-scuro)}
-.copertina::before{content:"";position:absolute;inset:0 auto 0 0;width:11%;background:var(--c,#888);border-right:1.5px solid var(--inchiostro)}
-.copertina .t{position:absolute;left:20%;right:8%;top:10%;font:400 14.5cqi/1.05 var(--mano);overflow-wrap:break-word;hyphens:auto}
+  background:color-mix(in srgb,var(--c,#888) 16%,var(--pagina));box-shadow:0 2px 7px rgba(51,41,28,.28)}
+.copertina::before{content:"";position:absolute;inset:0 auto 0 0;width:11%;background:var(--c,#888)}
+.copertina .t{position:absolute;left:20%;right:8%;top:10%;font:italic 700 17.11cqi/1.05 var(--titoli);overflow-wrap:break-word;hyphens:auto}
 .copertina .a{position:absolute;left:20%;right:8%;bottom:8%;font-size:8.5cqi;line-height:1.2;color:var(--grigio)}
 .copertina img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--pagina)}
 /* libro non disponibile: copertina velata e fascia in basso */
-.copertina.occupato::after{content:"";position:absolute;inset:0;background:rgba(243,229,227,.55)}
+.copertina.occupato::after{content:"";position:absolute;inset:0;background:rgba(241,231,212,.55)}
 /* libro di un socio: etichetta in alto */
-.copertina .socio{position:absolute;z-index:1;top:0;right:0;background:var(--rosso);color:#fff;font:700 .62rem/1 var(--testo);letter-spacing:.03em;text-transform:uppercase;padding:4px 6px 4px 7px;border-radius:0 0 0 7px}
+.copertina .socio{position:absolute;z-index:1;top:0;right:0;background:var(--oliva);color:var(--pagina);font:700 .62rem/1 var(--testo);letter-spacing:.03em;text-transform:uppercase;padding:4px 6px 4px 7px;border-radius:0 0 0 7px}
 .copertina .fascia{position:absolute;z-index:1;left:0;right:0;bottom:0;background:var(--inchiostro);color:var(--pagina);font:700 .7rem/1 var(--testo);padding:6px 4px;text-align:center}
 
 .miei-gruppo{margin:14px 0 0}
-.miei-gruppo h3{font:400 1.35rem/1.1 var(--mano);margin:0 0 6px}
-.miei-riga{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--rosa-scuro)}
+.miei-gruppo h3{font:italic 700 1.59rem/1.1 var(--titoli);margin:0 0 6px}
+.miei-riga{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--carta-scura)}
 .miei-riga .copertina{width:52px}
 .miei-riga .copertina .t,.miei-riga .copertina .a{display:none}
 .miei-riga b{display:block}
 .miei-riga span{color:var(--grigio);font-size:.92rem}
 .miei-riga span.scaduto{color:var(--rosso);font-weight:700}
-.miei-numeri{display:flex;gap:18px;margin:4px 0 8px;font:400 1.1rem/1.2 var(--mano)}
+.miei-numeri{display:flex;gap:18px;margin:4px 0 8px;font:italic 700 1.3rem/1.2 var(--titoli)}
 .miei-numeri b{font-size:1.9rem;color:var(--rosso);font-weight:400;display:block;line-height:1}
 .suggerisci{padding:10px 0 34px;color:var(--grigio)}
 .suggerisci p{margin:0}
 .suggerisci .link,.messaggio .link{border:0;background:none;padding:0;font:inherit;color:var(--inchiostro);text-decoration:underline;cursor:pointer}
-.titolo-desiderio{font:400 1.9rem/1.05 var(--mano);margin:4px 36px 4px 0}
+.titolo-desiderio{font:italic 700 2.24rem/1.05 var(--titoli);margin:4px 36px 4px 0}
 .sotto-desiderio{margin:0 0 14px;color:var(--grigio);max-width:46ch}
 .messaggio{padding:40px 0 60px;max-width:34em}
-.messaggio h2{font:400 1.8rem/1.1 var(--mano);margin:0 0 6px}
+.messaggio h2{font:italic 700 2.12rem/1.1 var(--titoli);margin:0 0 6px}
 .messaggio p{margin:0;color:var(--grigio)}
 
 /* ---------- scheda del libro ---------- */
 dialog{border:0;padding:0;background:var(--pagina);color:var(--inchiostro);width:min(680px,100%);max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;
-  border-radius:16px;box-shadow:0 20px 60px rgba(46,38,36,.35)}
-dialog::backdrop{background:rgba(46,38,36,.45)}
+  border-radius:16px;box-shadow:0 20px 60px rgba(51,41,28,.35)}
+dialog::backdrop{background:rgba(51,41,28,.45)}
 .maniglia{display:none}
 @media (max-width:640px){
   dialog{margin:auto 0 0;max-width:100%;border-radius:16px 16px 0 0;max-height:94vh;max-height:94dvh;touch-action:pan-y}
   dialog.trascinata{transition:none}
   .maniglia{display:block;position:sticky;top:0;z-index:3;height:22px;background:var(--pagina)}
-  .maniglia::after{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;border-radius:3px;background:var(--rosa-scuro);transform:translateX(-50%)}
+  .maniglia::after{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;border-radius:3px;background:var(--carta-scura);transform:translateX(-50%)}
   .scheda{padding-top:6px}
 }
 @media (prefers-reduced-motion:no-preference){
@@ -170,10 +174,10 @@ dialog::backdrop{background:rgba(46,38,36,.45)}
 }
 .scheda{padding:20px 20px 26px;position:relative}
 .scheda:has(form.richiesta){padding-bottom:0}
-.chiudi{position:absolute;top:10px;right:10px;border:0;background:var(--rosa);width:40px;height:40px;border-radius:50%;font-size:1.5rem;line-height:1;cursor:pointer}
+.chiudi{position:absolute;top:10px;right:10px;border:0;background:var(--carta);width:40px;height:40px;border-radius:50%;font-size:1.5rem;line-height:1;cursor:pointer}
 .scheda-testa{display:grid;grid-template-columns:110px 1fr;gap:18px;align-items:start;padding-right:36px}
 @media (min-width:640px){.scheda-testa{grid-template-columns:150px 1fr}}
-.scheda h2{font:400 1.9rem/1.05 var(--mano);margin:2px 0 6px}
+.scheda h2{font:italic 700 2.24rem/1.05 var(--titoli);margin:2px 0 6px}
 .scheda .autori{margin:0 0 10px;font-size:1.05rem}
 .dati{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:.92rem}
 .dati dt{color:var(--grigio)}
@@ -184,39 +188,39 @@ dialog::backdrop{background:rgba(46,38,36,.45)}
 .stato.prenotato{color:var(--ambra)}
 .stato.in-prestito,.stato.in-pausa{color:var(--grigio)}
 .trama{margin:18px 0 0;max-width:62ch}
-.cuore{display:inline-flex;align-items:center;gap:8px;margin:12px 0 0;padding:6px 12px 6px 8px;border:1.5px solid var(--inchiostro);border-radius:999px;background:#fff;color:var(--inchiostro);font:400 1.05rem/1 var(--mano);cursor:pointer}
+.cuore{display:inline-flex;align-items:center;gap:8px;margin:12px 0 0;padding:9px 14px 9px 10px;border:1.5px solid var(--bordo);border-radius:999px;background:var(--pagina);color:var(--inchiostro);font:400 1rem/1 var(--testo);white-space:nowrap;cursor:pointer}
 .cuore svg{width:20px;height:20px;fill:none;stroke:var(--rosso);stroke-width:2.2;stroke-linejoin:round;transition:transform .15s}
-.cuore[aria-pressed="true"]{background:var(--rosa);border-color:var(--rosa-scuro)}
+.cuore[aria-pressed="true"]{background:var(--carta);border-color:var(--carta-scura)}
 .cuore[aria-pressed="true"] svg{fill:var(--rosso)}
 .cuore:active svg{transform:scale(1.25)}
 
-.dove{margin:22px 0 0;padding:14px 14px 16px;background:var(--rosa);border-radius:12px}
-.dove h3{font:400 1.45rem/1.1 var(--mano);margin:0 0 10px}
+.dove{margin:22px 0 0;padding:14px 14px 16px;background:var(--carta);border-radius:12px}
+.dove h3{font:italic 700 1.71rem/1.1 var(--titoli);margin:0 0 10px}
 .dove.soci h3{margin-bottom:4px}
 .dove.soci p{margin:0;max-width:56ch}
-.mappa{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;border:2px solid var(--inchiostro);border-radius:4px;padding:4px;background:var(--pagina)}
+.mappa{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;border:2px solid var(--bordo);border-radius:4px;padding:4px;background:var(--pagina)}
 @media (min-width:640px){.mappa{grid-template-columns:repeat(4,1fr)}}
 /* mappa fisica: una colonna per scaffalatura, i ripiani dall'alto in basso */
 .mappa.fisica{grid-template-columns:repeat(var(--colonne),1fr);gap:0 10px;padding:6px 8px;overflow-x:auto}
-.mappa.fisica span{min-height:2.2em;font-size:.88rem;border-bottom:2.5px solid var(--inchiostro);padding:4px 5px 5px}
-.mappa.fisica span:empty{border-bottom-color:var(--rosa-scuro)}
-.mappa.fisica b{grid-row:1;font:400 .95rem/1.2 var(--mano);color:var(--grigio);text-align:center;padding-bottom:4px}
-.mappa span{padding:6px 6px 7px;font:400 .98rem/1.1 var(--mano);color:var(--grigio);border-bottom:2px solid var(--rosa-scuro);min-height:2.6em;display:flex;align-items:flex-end}
-.mappa span.qui{background:var(--rosso);color:#fff;border-color:var(--inchiostro);border-radius:3px}
+.mappa.fisica span{min-height:2.2em;font-size:.88rem;border-bottom:2.5px solid var(--bordo);padding:4px 5px 5px}
+.mappa.fisica span:empty{border-bottom-color:var(--carta-scura)}
+.mappa.fisica b{grid-row:1;font:400 .88rem/1.2 var(--testo);color:var(--grigio);text-align:center;padding-bottom:4px}
+.mappa span{padding:6px 6px 7px;font:400 .9rem/1.15 var(--testo);color:var(--grigio);border-bottom:2px solid var(--carta-scura);min-height:2.6em;display:flex;align-items:flex-end}
+.mappa span.qui{background:var(--oliva);color:var(--pagina);border-color:var(--oliva);border-radius:3px;font-weight:700}
 
 .prestito{margin-top:22px}
 .prestito > p{margin:0 0 12px;max-width:52ch}
-.bottone{display:inline-block;border:2px solid var(--inchiostro);background:var(--inchiostro);color:var(--pagina);border-radius:10px;padding:11px 20px;font-weight:700;cursor:pointer;text-decoration:none;text-align:center}
+.bottone{display:inline-block;border:2px solid var(--oliva);background:var(--oliva);color:var(--pagina);border-radius:10px;padding:11px 20px;font-weight:700;cursor:pointer;text-decoration:none;text-align:center}
 .bottone.chiaro{background:transparent;color:var(--inchiostro)}
 .bottone[disabled]{opacity:.6;cursor:wait}
 
 /* form di richiesta: i bottoni restano attaccati in fondo alla scheda, anche con la tastiera aperta */
 form.richiesta{display:grid;gap:12px;scroll-margin-top:12px}
-form.richiesta h3{font:400 1.6rem/1.1 var(--mano);margin:0}
+form.richiesta h3{font:italic 700 1.89rem/1.1 var(--titoli);margin:0}
 form.richiesta .nota{margin:-6px 0 2px;color:var(--grigio);font-size:.95rem}
 form.richiesta label{display:grid;gap:4px;font-size:.92rem;color:var(--grigio);max-width:440px}
-form.richiesta input{border:1.5px solid var(--inchiostro);border-radius:8px;padding:10px 12px;background:#fff;color:var(--inchiostro);font-size:1rem}
-form.richiesta input:focus-visible{outline:2px solid var(--inchiostro);outline-offset:1px}
+form.richiesta input{border:1.5px solid var(--bordo);border-radius:8px;padding:10px 12px;background:#fff;color:var(--inchiostro);font-size:1rem}
+form.richiesta input:focus-visible{outline:2px solid var(--bordo);outline-offset:1px}
 form.richiesta input[aria-invalid="true"]{border-color:var(--rosso);box-shadow:inset 0 0 0 1px var(--rosso)}
 .esito{margin:0;font-size:.95rem}
 .esito:empty{display:none}
@@ -224,16 +228,16 @@ form.richiesta input[aria-invalid="true"]{border-color:var(--rosso);box-shadow:i
 form.richiesta .azioni .esito{flex-basis:100%}
 .a-destra{display:flex;justify-content:flex-end}
 form.richiesta .azioni{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin:2px -20px 0;padding:12px 20px calc(14px + env(safe-area-inset-bottom));
-  background:var(--pagina);border-top:1.5px solid var(--rosa-scuro)}
+  background:var(--pagina);border-top:1.5px solid var(--carta-scura)}
 form.richiesta .azioni [type="submit"]{min-width:200px}
 .fatto{padding:14px;border:2px solid var(--verde);border-radius:12px}
-.fatto h3{font:400 1.5rem/1.1 var(--mano);margin:0 0 4px;color:var(--verde)}
+.fatto h3{font:italic 700 1.77rem/1.1 var(--titoli);margin:0 0 4px;color:var(--verde)}
 .fatto p{margin:0}
 
 /* ---------- lente flottante: compare quando la ricerca esce dallo schermo ---------- */
 .lente{position:fixed;z-index:20;right:18px;bottom:calc(20px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;
-  display:grid;place-items:center;border:2px solid var(--inchiostro);background:#f7d5d1;cursor:pointer;
-  box-shadow:4px 5px 12px rgba(46,38,36,.32);opacity:0;transform:translateY(12px) scale(.9);pointer-events:none;transition:opacity .18s,transform .18s}
+  display:grid;place-items:center;border:2px solid var(--bordo);background:var(--pagina);cursor:pointer;
+  box-shadow:4px 5px 12px rgba(51,41,28,.32);opacity:0;transform:translateY(12px) scale(.9);pointer-events:none;transition:opacity .18s,transform .18s}
 .lente.visibile{opacity:1;transform:none;pointer-events:auto}
 .lente svg{width:26px;height:26px;stroke:var(--inchiostro)}
 .lente:active{transform:scale(.94)}
@@ -241,12 +245,12 @@ form.richiesta .azioni [type="submit"]{min-width:200px}
 @media (min-width:760px){.lente{right:28px;bottom:28px}}
 
 /* ---------- piede ---------- */
-.piede{border-top:1.5px solid var(--rosa-scuro);padding:22px 0 30px;font-size:.92rem;color:var(--grigio)}
+.piede{border-top:1.5px solid var(--carta-scura);padding:22px 0 30px;font-size:.92rem;color:var(--grigio)}
 .piede .contenitore{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:center}
 .piede a{color:var(--inchiostro)}
-.piede .collaborazione{justify-content:flex-start;gap:12px;margin-top:18px;color:var(--inchiostro);font:400 1.1rem/1.2 var(--mano)}
+.piede .collaborazione{justify-content:flex-start;gap:12px;margin-top:18px;color:var(--inchiostro);font:italic 700 1.3rem/1.2 var(--titoli)}
 .piede .collaborazione img{width:56px;height:auto;flex:none}
-.installa{border:1.5px solid var(--inchiostro);background:var(--pagina);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:.92rem}
+.installa{border:1.5px solid var(--bordo);background:var(--pagina);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:.92rem}
 .avviso-demo{background:var(--inchiostro);color:var(--pagina);text-align:center;font-size:.85rem;padding:6px 16px}
 </style>
 </head>
@@ -258,7 +262,7 @@ form.richiesta .azioni [type="submit"]{min-width:200px}
   <div class="contenitore">
     <a class="marchio" href="./">
       <img src="assets/logo-aurora.png" alt="Circolo ARCI Aurora Leccio">
-      <h1>Biblioteca del Circolo</h1>
+      <h1>Biblioteca <span>del Circolo</span></h1>
       <img class="disegno" src="assets/icona-biblioteca.png" alt="">
     </a>
     <a class="profilo domanda" href="aiuto.html" aria-label="Come funziona" title="Come funziona">?</a>
@@ -364,16 +368,11 @@ const API_URL = "https://script.google.com/macros/s/AKfycby-9mfOH8GR7sk716ybS6NW
 
 /* Colore delle copertine disegnate, per scaffale (le categorie nuove prendono un colore dalla lista) */
 const COLORI_SCAFFALE = {
-  "Albi illustrati": "#c98a1c",
-  "Narrativa ragazzi": "#2f6690",
-  "Fantasy e avventura": "#5a4a8c",
-  "Fumetti e graphic novel": "#df2f3a",
-  "Gialli e mistero": "#2f4d4a",
-  "Divulgazione": "#3f7a52",
-  "Classici": "#8a3a3a",
-  "Narrativa adulti": "#6b5547"
+  "Albi illustrati": "#b9892f", "Narrativa ragazzi": "#3d6480", "Fantasy e avventura": "#6a4560",
+  "Fumetti e graphic novel": "#a8321f", "Gialli e mistero": "#35524a", "Divulgazione": "#5a6332",
+  "Classici": "#6e3028", "Narrativa adulti": "#7a5a3a"
 };
-const COLORI_RISERVA = ["#2f6690", "#5a4a8c", "#3f7a52", "#8a3a3a", "#c98a1c", "#2f4d4a", "#6b5547"];
+const COLORI_RISERVA = ["#3d6480", "#6a4560", "#5a6332", "#6e3028", "#b9892f", "#35524a", "#7a5a3a"];
 
 /* ================= LIBRI DI PROVA (usati solo se API_URL è vuoto) ================= */
 const PROVA = {
