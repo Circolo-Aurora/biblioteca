@@ -930,7 +930,7 @@ formIsbn.addEventListener("submit", async e => {
     esito.className = "esito errore"; esito.textContent = "ISBN non valido: controlla le cifre.";
     return;
   }
-  const bottone = formIsbn.querySelector("button");
+  const bottone = formIsbn.querySelector('button[type="submit"]');   // non il primo bottone del modulo, che è quello della scansione
   bottone.disabled = true; bottone.textContent = "Cerco…";
   // tre fonti in parallelo; per ogni campo vale la prima che ce l'ha, in questo ordine
   const NOMI = ["Google Books", "SBN", "Open Library"];
