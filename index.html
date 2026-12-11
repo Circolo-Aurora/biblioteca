@@ -91,6 +91,14 @@ button,input,select{font:inherit;color:inherit}
 .riga .ancora{display:flex;align-items:center;justify-content:center;text-align:center;aspect-ratio:2/3;border:1.5px dashed var(--bordo);border-radius:2px 5px 5px 2px;
   font:italic 700 1.3rem/1.2 var(--titoli);color:var(--marrone);text-decoration:none;padding:10px;background:transparent}
 @media (min-width:760px){.riga ul{margin:0;padding:4px 0 8px;scroll-padding-inline:0}}
+/* scaffale dei libri dei soci: fascia verde tenue da bordo a bordo, con un filetto sopra e sotto
+   (sugli schermi più larghi della pagina diventa un riquadro) */
+.riga.soci{--filo:color-mix(in srgb,var(--oliva) 35%,var(--carta));
+  margin:6px -16px 0;padding:20px 16px 16px;background:color-mix(in srgb,var(--oliva) 13%,var(--carta));border-block:1.5px solid var(--filo)}
+@media (min-width:1112px){.riga.soci{border:1.5px solid var(--filo);border-radius:10px}}
+.riga.soci+.riga{border-top:0}
+.riga.soci>h2{color:var(--oliva)}
+.riga.soci>p{margin:-4px 0 10px;font-size:.92rem;color:var(--grigio)}
 
 /* ---------- risultati ---------- */
 .testa-risultati{padding-top:14px}
@@ -511,8 +519,9 @@ function disegnaRighe() {
     .concat(scaffali().map(c => ({ nome: c, cat: c, libri: LIBRI.filter(l => nelloScaffale(l, c)).sort(recenti) })))
     .filter(r => r.libri.length);
   $("#righe").innerHTML = righe.map(r => `
-    <section class="riga" aria-label="${esc(r.nome)}">
+    <section class="riga${r.cat === SOCI ? " soci" : ""}" aria-label="${esc(r.nome)}">
       <h2>${esc(r.nome)} <small>${r.libri.length} libri</small>${r.cat ? `<a href="#scaffale=${encodeURIComponent(r.cat)}" data-cat="${esc(r.cat)}">Vedi tutti →</a>` : ""}</h2>
+      ${r.cat === SOCI ? `<p>Libri che i soci tengono a casa e prestano volentieri.</p>` : ""}
       <ul>${r.libri.slice(0, PER_RIGA).map(tessera).join("")}
         ${r.cat && r.libri.length > PER_RIGA ? `<li><a class="ancora" href="#scaffale=${encodeURIComponent(r.cat)}" data-cat="${esc(r.cat)}">Tutti i ${r.libri.length} libri<br>${r.cat === SOCI ? "dei soci" : "di " + esc(r.nome)} →</a></li>` : ""}
       </ul>
