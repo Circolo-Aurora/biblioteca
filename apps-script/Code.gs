@@ -61,7 +61,7 @@ const NOME_MITTENTE = "Biblioteca del Circolo ARCI Aurora";   // nome che compar
 const URL_SITO = "https://circolo-aurora.github.io/biblioteca/";
 
 const TAB = {
-  Libri:    ["id", "isbn", "titolo", "autori", "editore", "anno", "categoria", "copertina", "trama", "stato", "data_inserimento", "collana", "genere", "copie", "copertina_cercata", "isbn_trovato", "proprietario", "dove"],
+  Libri:    ["id", "isbn", "titolo", "autori", "editore", "anno", "categoria", "copertina", "trama", "stato", "data_inserimento", "collana", "genere", "copie", "copertina_cercata", "isbn_trovato", "proprietario", "dove", "trama_cercata"],
   Prestiti: ["id_prestito", "id_libro", "titolo", "nome", "email", "telefono", "data_richiesta", "data_ritiro", "data_restituzione", "stato", "scadenza", "chiave"],
   Desideri: ["id_desiderio", "data", "titolo", "autore", "nota", "nome", "email", "stato"],
   Preferiti: ["chiave", "id_libro", "data"],
@@ -859,39 +859,28 @@ function cercaGoogleBooks_(v) {
   const cache = CacheService.getScriptCache();
   const salvato = cache.get("gb2_" + isbn);
   if (salvato) return JSON.parse(salvato);
-  const key = PropertiesService.getScriptProperties().getProperty("GOOGLE_BOOKS_KEY");
-  const coda = "country=IT" + (key ? "&key=" + key : "");
-  // una richiesta: il JSON, oppure un errore che dice che cosa ha risposto Google
-  const chiedi = url => {
-    const r = googleBooks_("https://www.googleapis.com/books/v1/" + url + (url.indexOf("?") < 0 ? "?" : "&") + coda);
-    const codice = r.getResponseCode();
-    if (codice === 200) return JSON.parse(r.getContentText());
-    let perche = ""; try { perche = JSON.parse(r.getContentText()).error.message; } catch (e) {}
-    throw new Error("Google Books ha risposto " + codice + (key ? "" : " (manca la chiave GOOGLE_BOOKS_KEY)") + (perche ? ": " + perche : ""));
-  };
   let out;
   try {
     let trovato = null;
     for (const q of ["isbn:" + isbn, isbn]) {   // alcune edizioni si trovano solo senza "isbn:"
-      const it = (chiedi("volumes?q=" + q + "&maxResults=1").items || [])[0];
+      const it = (chiediGoogleBooks_("volumes?q=" + q + "&maxResults=1").items || [])[0];
       if (it && it.volumeInfo) { trovato = it; break; }
     }
     if (!trovato) out = { ok: true, trovato: false };
     else {
       out = Object.assign({ ok: true, trovato: true }, campiGoogleBooks_(trovato.volumeInfo));
       out.trama_da = out.trama ? "ricerca per ISBN" : "";
-      // La trama è la cosa che manca più spesso: la ricerca per ISBN spesso non la riporta. Si prova allora la scheda
-      // completa del volume e poi le altre edizioni italiane dello stesso libro. Se qui qualcosa va storto, restano gli altri dati.
+      // La ricerca per ISBN quasi mai riporta la trama: sta nella scheda completa del volume. Se non c'è nemmeno lì,
+      // si guardano le altre edizioni italiane dello stesso libro. Se qui qualcosa va storto, restano gli altri dati.
       if (!out.trama) {
         try {
-          const scheda = chiedi("volumes/" + encodeURIComponent(trovato.id));
-          out.trama = tramaGoogleBooks_(scheda.volumeInfo || {});
+          out.trama = tramaGoogleBooks_(chiediGoogleBooks_("volumes/" + encodeURIComponent(trovato.id)).volumeInfo || {});
           if (out.trama) out.trama_da = "scheda del volume";
         } catch (err) { out.nota = String(err.message || err); }
       }
       if (!out.trama && out.titolo) {
         try {
-          const altra = tramaAltraEdizione_(out.titolo, out.autori, chiedi);
+          const altra = tramaAltraEdizione_(out.titolo, out.autori, trovato.id);
           if (altra) { out.trama = altra; out.trama_da = "altra edizione"; }
         } catch (err) { out.nota = String(err.message || err); }
       }
@@ -903,16 +892,30 @@ function cercaGoogleBooks_(v) {
   return out;
 }
 
+// Una richiesta a Google Books ("volumes?q=…" oppure "volumes/ID"): il JSON, oppure un errore che dice che cosa ha risposto.
+function chiediGoogleBooks_(url) {
+  const key = PropertiesService.getScriptProperties().getProperty("GOOGLE_BOOKS_KEY");
+  const r = googleBooks_("https://www.googleapis.com/books/v1/" + url + (url.indexOf("?") < 0 ? "?" : "&") + "country=IT" + (key ? "&key=" + key : ""));
+  const codice = r.getResponseCode();
+  if (codice === 200) return JSON.parse(r.getContentText());
+  let perche = ""; try { perche = JSON.parse(r.getContentText()).error.message; } catch (e) {}
+  throw new Error("Google Books ha risposto " + codice + (key ? "" : " (manca la chiave GOOGLE_BOOKS_KEY)") + (perche ? ": " + perche : ""));
+}
+
 // La trama di un'altra edizione italiana dello stesso libro: stesso titolo e stesso autore (le regole delle copertine).
-function tramaAltraEdizione_(titolo, autori, chiedi) {
+// La ricerca quasi mai riporta la trama, quindi delle prime 3 edizioni che corrispondono si apre la scheda completa.
+function tramaAltraEdizione_(titolo, autori, giaVisto) {
   const cognome = cognome_(autori);
   const q = encodeURIComponent(titoloBase_(titolo) + (cognome ? " " + cognome : ""));
-  const items = chiedi("volumes?q=" + q + "&maxResults=10&printType=books&langRestrict=it").items || [];
+  const items = chiediGoogleBooks_("volumes?q=" + q + "&maxResults=10&printType=books&langRestrict=it").items || [];
+  let aperte = 0;
   for (const it of items) {
     const vi = it.volumeInfo || {};
-    const trama = tramaGoogleBooks_(vi);
-    if (!trama || (vi.language && vi.language !== "it")) continue;
-    if (corrisponde_(titolo, autori, (vi.title || "") + (vi.subtitle ? ": " + vi.subtitle : ""), vi.authors || [])) return trama;
+    if (it.id === giaVisto || (vi.language && vi.language !== "it")) continue;
+    if (!corrisponde_(titolo, autori, (vi.title || "") + (vi.subtitle ? ": " + vi.subtitle : ""), vi.authors || [])) continue;
+    let trama = tramaGoogleBooks_(vi);
+    if (!trama && aperte < 3) { aperte++; trama = tramaGoogleBooks_(chiediGoogleBooks_("volumes/" + encodeURIComponent(it.id)).volumeInfo || {}); }
+    if (trama) return trama;
   }
   return "";
 }
@@ -1036,12 +1039,13 @@ function cercaCopertine(e) {
 
 // Trigger a tempo per continuare da sola; fermaCopertine li toglie (si può eseguire anche a mano per interrompere).
 function riprogramma_(nome, minuti) {
-  fermaCopertine();
+  fermaTrigger_(nome);
   ScriptApp.newTrigger(nome).timeBased().after(minuti * 60 * 1000).create();
 }
-function fermaCopertine() {
-  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === "cercaCopertine") ScriptApp.deleteTrigger(t); });
+function fermaTrigger_(nome) {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === nome) ScriptApp.deleteTrigger(t); });
 }
+function fermaCopertine() { fermaTrigger_("cercaCopertine"); }
 
 // Copertine trovate a mano: tab "Importa" con colonne "id" (L0001…) oppure "isbn", e "copertina" (indirizzo immagine).
 // Scrive la copertina sul libro corrispondente (anche sopra una vecchia) e nel Log elenca gli id non trovati.
@@ -1105,6 +1109,128 @@ function diagnosiCopertine() {
     } catch (err) { righe.push("  Google Books: " + err); }
     console.log(righe.join("\n"));
   });
+}
+
+// ---- Trame dal foglio ---------------------------------------------------------------
+// Per ogni libro senza trama la chiede a Google Books: con l'ISBN (ricerca, scheda del volume, altre edizioni italiane)
+// e, se l'ISBN manca o Google non lo conosce, per titolo e autore. Scrive la trama e segna in "trama_cercata" com'è
+// andata ("trovata (da dove) data" oppure "niente data"), così non riprova. Le trame "da altra edizione" o "per titolo"
+// vengono da un'edizione diversa dalla copia fisica: conviene dar loro un'occhiata.
+// Funziona come cercaCopertine: lavora 4 minuti e mezzo, salva e riparte da sola dopo un minuto, al massimo MAX_RIPRESE
+// volte per lancio; con la quota di Google esaurita (429) riprova dopo mezz'ora. Si lancia UNA volta dall'editor e si
+// segue nel tab Log (righe "trame"). Per fermarla: fermaTrame. Prima di lanciarla conviene diagnosiTrame, che non scrive niente.
+// Ogni libro costa da 2 a 7 richieste a Google Books (quota: 1000 al giorno).
+function cercaTrame(e) {
+  const inizio = Date.now();
+  const prop = PropertiesService.getScriptProperties();
+  if (!e) prop.setProperty("TRAME_RIPRESE", "0");   // lanciata a mano dall'editor: si riparte a contare
+  const riprese = Number(prop.getProperty("TRAME_RIPRESE") || 0);
+  if (riprese >= MAX_RIPRESE) { fermaTrame(); log_("trame", "", "Fermata dopo " + MAX_RIPRESE + " riprese: rilancia cercaTrame per continuare."); return; }
+  const sh = tab_("Libri");
+  let testa = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(h => String(h).trim());
+  if (testa.indexOf("trama_cercata") < 0) {   // colonna nuova: si aggiunge in fondo, senza passare da setup
+    sh.getRange(1, sh.getLastColumn() + 1).setValue("trama_cercata").setFontWeight("bold");
+    testa.push("trama_cercata");
+  }
+  const c = n => { const i = testa.indexOf(n); if (i < 0) throw new Error("Manca la colonna " + n + ": esegui setup."); return i + 1; };
+  const cIsbn = c("isbn"), cTit = c("titolo"), cAut = c("autori"), cTrama = c("trama"), cCerc = c("trama_cercata");
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return;
+  const v = sh.getRange(2, 1, n, testa.length).getValues();
+  const trame = v.map(r => [r[cTrama - 1]]), cerc = v.map(r => [r[cCerc - 1]]);
+  // Si scrivono solo le righe toccate (non tutta la colonna: nel frattempo qualcuno può aver scritto una trama a mano),
+  // e solo se il titolo in quella riga è ancora lo stesso (nel frattempo il foglio può essere stato riordinato).
+  let daScrivere = [];
+  const salva = () => {
+    if (!daScrivere.length) return;
+    const ora = sh.getRange(2, cTit, n).getValues();
+    daScrivere.forEach(i => {
+      if (String(ora[i][0] || "").trim() !== String(v[i][cTit - 1] || "").trim()) return;
+      if (trame[i][0]) sh.getRange(i + 2, cTrama).setValue(trame[i][0]);
+      sh.getRange(i + 2, cCerc).setNumberFormat("@").setValue(cerc[i][0]);
+    });
+    daScrivere = [];
+  };
+  let fatti = 0, trovate = 0, restano = 0, errori = 0;
+  const conto = () => fatti + " controllati, " + trovate + " trame trovate" + (errori ? ", " + errori + " saltati per errore" : "");
+  const chiudi = msg => { salva(); cacheSvuota_("catalogo"); console.log(msg); log_("trame", "", msg); };
+  const pausa = (minuti, msg) => {
+    prop.setProperty("TRAME_RIPRESE", String(riprese + 1));
+    chiudi("Pausa " + (riprese + 1) + "/" + MAX_RIPRESE + ": " + msg + " (" + conto() + ")");
+    riprogramma_("cercaTrame", minuti);
+  };
+  for (let i = 0; i < n; i++) {
+    const titolo = String(v[i][cTit - 1] || "").trim();
+    if (String(trame[i][0] || "").trim() || !titolo) continue;
+    if (cerc[i][0]) { restano++; continue; }
+    if (Date.now() - inizio > 270000) { pausa(1, "riparte da sola tra un minuto."); return; }
+    const t = tramaPerLibro_(v[i][cIsbn - 1], titolo, String(v[i][cAut - 1] || ""));
+    if (t.errore) {
+      if (/ 429/.test(t.errore)) { pausa(30, "quota Google Books esaurita, riprovo tra mezz'ora. " + t.errore); return; }
+      errori++; console.log(titolo + ": " + t.errore);   // non si segna: si riprova al prossimo lancio
+      if (errori >= 10 && !trovate) { chiudi("Fermata: Google Books dà errore a ogni libro. L'ultimo: " + t.errore); fermaTrame(); return; }
+      continue;
+    }
+    const quando = Utilities.formatDate(new Date(), FUSO, "dd/MM/yyyy HH:mm");
+    if (t.trama) { trame[i][0] = t.trama; cerc[i][0] = "trovata (" + t.da + ") " + quando; trovate++; }
+    else { cerc[i][0] = "niente " + quando; restano++; }
+    daScrivere.push(i); fatti++;
+    if (fatti % 25 === 0) salva();
+    Utilities.sleep(150);
+  }
+  fermaTrame();
+  chiudi("finito: " + conto() + ". Senza trama restano " + restano + " libri già cercati: per riprovarli esegui riprovaTrame e poi di nuovo cercaTrame.");
+}
+function fermaTrame() { fermaTrigger_("cercaTrame"); }
+
+// La trama di un libro del foglio: { trama, da } (trama vuota se Google Books non ce l'ha) oppure { errore }.
+function tramaPerLibro_(isbn, titolo, autori) {
+  const k = normalizzaIsbn_(isbn || "");
+  let conIsbn = null;
+  if (k) {
+    conIsbn = cercaGoogleBooks_(k);
+    if (!conIsbn.ok) return { errore: conIsbn.errore };
+    if (conIsbn.trovato && conIsbn.trama) return { trama: conIsbn.trama, da: conIsbn.trama_da };
+    if (conIsbn.nota) return { errore: conIsbn.nota };   // un tentativo è fallito: non si può dire che la trama non c'è
+  }
+  // senza ISBN, o con un ISBN che Google Books non conosce: per titolo e autore, come stanno scritti nel foglio.
+  // (Se l'ISBN è stato trovato, le altre edizioni sono già state guardate: si riprova solo se il foglio ha un titolo diverso.)
+  if (conIsbn && conIsbn.trovato && norm_(titoloBase_(conIsbn.titolo)) === norm_(titoloBase_(titolo))) return { trama: "", da: "" };
+  try { const t = tramaAltraEdizione_(titolo, autori); return { trama: t, da: t ? "per titolo" : "" }; }
+  catch (err) { return { errore: String(err.message || err) }; }
+}
+
+// Cancella il segno "già cercata" dei libri ancora senza trama, così cercaTrame li riprova
+// (utile dopo aver corretto ISBN, titoli o autori nel foglio).
+function riprovaTrame() {
+  const sh = tab_("Libri");
+  const testa = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(h => String(h).trim());
+  const cTrama = testa.indexOf("trama") + 1, cCerc = testa.indexOf("trama_cercata") + 1;
+  const n = sh.getLastRow() - 1;
+  if (n < 1 || !cTrama || !cCerc) { console.log("Niente da riprovare: cercaTrame non è ancora stata eseguita."); return; }
+  const trame = sh.getRange(2, cTrama, n).getValues(), cerc = sh.getRange(2, cCerc, n).getValues();
+  let azzerati = 0;
+  for (let i = 0; i < n; i++) if (!String(trame[i][0] || "").trim() && cerc[i][0]) { cerc[i][0] = ""; azzerati++; }
+  sh.getRange(2, cCerc, n).setValues(cerc);
+  console.log(azzerati + " libri da ricercare. Ora esegui cercaTrame.");
+}
+
+// Prova senza scrivere niente: dice quanti libri sono senza trama, ne prende 15 a caso (o quelli con "?" nella cella
+// "trama_cercata") e scrive nel registro che cosa troverebbe cercaTrame, con l'inizio di ogni trama.
+function diagnosiTrame() {
+  const tutti = leggiTab_("Libri").filter(l => l.titolo);
+  const libri = tutti.filter(l => !String(l.trama || "").trim());
+  const scelti = libri.filter(l => String(l.trama_cercata || "").trim() === "?");
+  const lista = scelti.length ? scelti : libri.slice().sort(() => Math.random() - 0.5).slice(0, 15);
+  console.log("Senza trama: " + libri.length + " libri su " + tutti.length + " (" + libri.filter(l => normalizzaIsbn_(l.isbn)).length + " con ISBN). Ne provo " + lista.length + (scelti.length ? " (quelli segnati con ?)" : " a caso") + ".\n");
+  let trovate = 0;
+  lista.forEach(l => {
+    const t = tramaPerLibro_(l.isbn, String(l.titolo), String(l.autori || ""));
+    if (t.trama) trovate++;
+    console.log(l.id + " · " + l.titolo + " — " + (l.autori || "(senza autore)") + (normalizzaIsbn_(l.isbn) ? "" : " · senza ISBN") + "\n  → " +
+      (t.errore ? "ERRORE: " + t.errore : t.trama ? "trovata (" + t.da + "), " + t.trama.length + " caratteri: " + t.trama.slice(0, 140) + "…" : "niente"));
+  });
+  console.log("\nTrovate " + trovate + " trame su " + lista.length + ".");
 }
 
 // Confronto: tutte le parole "significative" del nostro titolo devono stare nel titolo trovato (o viceversa)

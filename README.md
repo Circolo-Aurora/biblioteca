@@ -68,6 +68,7 @@ Una copia per titolo: la disponibilità è un campo del libro.
 | `collana` · `genere` · `copie` | facoltative |
 | `copertina_cercata` | scritta da `cercaCopertine`: cosa ha già provato (`isbn+titolo …` / `titolo …`); svuotarla per riprovare |
 | `isbn_trovato` | ISBN dell'edizione da cui viene la copertina trovata per titolo (non è l'ISBN della copia fisica) |
+| `trama_cercata` | scritta da `cercaTrame`: `trovata (da dove) data` oppure `niente data`; svuotarla per riprovare. La colonna la aggiunge `cercaTrame` al primo lancio |
 | `proprietario` | vuoto = libro della biblioteca; altrimenti il nome pubblico del socio che lo presta (es. `Massimo S.`, menu a tendina dal tab `Persone`) |
 | `dove` | solo per i libri dei soci: `a casa` · `in biblioteca` |
 
@@ -152,6 +153,14 @@ Tre funzioni, da eseguire dall'editor (menu a tendina accanto a ▶ Esegui; il r
 - `diagnosiCopertine`: non scrive niente; per i primi 12 libri senza copertina (o quelli con `?` in `copertina_cercata`) scrive nel registro cosa hanno risposto le fonti e perché ogni risultato è stato scartato.
 
 Corrispondenza: tutte le parole significative del nostro titolo (prima di `:` o `.`) devono stare nel titolo trovato, che non deve essere troppo più lungo; il cognome del primo autore (bastano le prime 4 lettere) deve comparire tra gli autori trovati. La quota di Google Books è di 1000 richieste al giorno (si alza da Google Cloud → Quote); esaurita, la funzione riprova da sola ogni mezz'ora. Mettere `GOOGLE_BOOKS_KEY` nelle proprietà dello script (chiave API del progetto Google Cloud dell'account della sagra, API "Books").
+
+### Trame mancanti (dall'editor Apps Script)
+Per i libri già in catalogo senza trama. La fonte è Google Books (serve `GOOGLE_BOOKS_KEY`):
+- `diagnosiTrame`: non scrive niente; dice quanti libri sono senza trama, ne prova 15 a caso (o quelli con `?` in `trama_cercata`) e scrive nel registro cosa troverebbe. Da eseguire prima, per capire quanto rende.
+- `cercaTrame`: per ogni libro senza trama prova l'ISBN (ricerca, scheda completa del volume, altre edizioni italiane con stesso titolo e autore) e, se l'ISBN manca o Google non lo conosce, titolo + autore. Scrive la trama e segna `trama_cercata`. Come `cercaCopertine` lavora 4 minuti e mezzo, riparte da sola (al massimo 10 volte per lancio) e con la quota esaurita riprova dopo mezz'ora; si segue nel tab `Log` (righe "trame"). Non tocca le trame già scritte.
+- `fermaTrame`: la interrompe. `riprovaTrame`: svuota il segno dei libri ancora senza trama (dopo aver corretto ISBN, titoli o autori), poi di nuovo `cercaTrame`.
+
+Le trame segnate `altra edizione` o `per titolo` vengono da un'edizione diversa dalla copia fisica: stesso titolo e stesso autore, ma conviene darci un'occhiata (filtro sulla colonna `trama_cercata`). Ogni libro costa da 2 a 7 richieste; la quota è di 1000 al giorno.
 
 ### Area riservata (`admin.html`)
 - Login con password.
