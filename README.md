@@ -15,13 +15,13 @@ GitHub Pages (frontend statico)  ──fetch──>  Apps Script (web app)  ─�
    index.html  catalogo + richiesta              doGet / doPost              Libri, Prestiti,
    admin.html  area riservata                    MailApp                     Desideri, Log
         │
-        └──fetch──> Google Books / Open Library  (lookup ISBN, direttamente dal browser)
+        └──fetch──> Open Library  (lookup ISBN, direttamente dal browser; Google Books e SBN passano da Apps Script)
 ```
 
 - **Frontend**: HTML/CSS/JS senza framework, pubblicato con GitHub Pages dall'organizzazione `Circolo-Aurora`, repo `biblioteca`.
 - **Backend**: un progetto Apps Script collegato al Google Sheet, pubblicato come web app ("esegui come: me", "accesso: chiunque"). Account proprietario: quello della Sagra di Penco.
 - **Dati**: un Google Sheet, modificabile anche a mano.
-- **Lookup ISBN**: tre fonti in parallelo. Google Books e Open Library direttamente dal browser; il catalogo nazionale SBN (opac.sbn.it, servizio non documentato) tramite Apps Script, perché non accetta chiamate dal browser. Per ogni campo vale la prima fonte che lo ha (Google Books → SBN → Open Library); le copertine si provano in ordine (Google Books, Open Library, Amazon per ISBN-10) e vale la prima che si carica davvero. Amazon non è un servizio ufficiale: si spegne con `COPERTINE_AMAZON = false` in `admin.html`. Se non si trova niente, la copertina si fotografa (riquadro 2:3) o si sceglie dalla galleria e va su Drive.
+- **Lookup ISBN**: tre fonti in parallelo. Open Library direttamente dal browser; il catalogo nazionale SBN (opac.sbn.it, servizio non documentato) tramite Apps Script, perché non accetta chiamate dal browser; Google Books pure tramite Apps Script (azione `gbooks`), perché senza chiave risponde quasi sempre 429 (quota anonima condivisa con tutti) e la chiave sta nella proprietà script `GOOGLE_BOOKS_KEY`. Google Books è l'unica fonte che dà la trama: senza chiave le schede restano senza. La ricerca per ISBN spesso non riporta la trama anche quando il libro si trova: lo script prova allora la scheda completa del volume e poi le altre edizioni italiane con lo stesso titolo e lo stesso autore (fino a 4 richieste per ISBN; `provaIsbn` scrive da dove è arrivata la trama). Se una fonte non risponde, il messaggio sotto il campo ISBN lo dice. Per ogni campo vale la prima fonte che lo ha (Google Books → SBN → Open Library); le copertine si provano in ordine (Google Books, Open Library, Amazon per ISBN-10) e vale la prima che si carica davvero. Amazon non è un servizio ufficiale: si spegne con `COPERTINE_AMAZON = false` in `admin.html`. Se non si trova niente, la copertina si fotografa (riquadro 2:3) o si sceglie dalla galleria e va su Drive.
 
 ## Struttura del repo
 
@@ -68,6 +68,7 @@ Una copia per titolo: la disponibilità è un campo del libro.
 | `collana` · `genere` · `copie` | facoltative |
 | `copertina_cercata` | scritta da `cercaCopertine`: cosa ha già provato (`isbn+titolo …` / `titolo …`); svuotarla per riprovare |
 | `isbn_trovato` | ISBN dell'edizione da cui viene la copertina trovata per titolo (non è l'ISBN della copia fisica) |
+| `trama_cercata` | scritta da `cercaTrame`: `trovata (da dove) data` oppure `niente data`; svuotarla per riprovare. La colonna la aggiunge `cercaTrame` al primo lancio |
 | `proprietario` | vuoto = libro della biblioteca; altrimenti il nome pubblico del socio che lo presta (es. `Massimo S.`, menu a tendina dal tab `Persone`) |
 | `dove` | solo per i libri dei soci: `a casa` · `in biblioteca` |
 
@@ -153,10 +154,18 @@ Tre funzioni, da eseguire dall'editor (menu a tendina accanto a ▶ Esegui; il r
 
 Corrispondenza: tutte le parole significative del nostro titolo (prima di `:` o `.`) devono stare nel titolo trovato, che non deve essere troppo più lungo; il cognome del primo autore (bastano le prime 4 lettere) deve comparire tra gli autori trovati. La quota di Google Books è di 1000 richieste al giorno (si alza da Google Cloud → Quote); esaurita, la funzione riprova da sola ogni mezz'ora. Mettere `GOOGLE_BOOKS_KEY` nelle proprietà dello script (chiave API del progetto Google Cloud dell'account della sagra, API "Books").
 
+### Trame mancanti (dall'editor Apps Script)
+Per i libri già in catalogo senza trama. La fonte è Google Books (serve `GOOGLE_BOOKS_KEY`):
+- `diagnosiTrame`: non scrive niente; dice quanti libri sono senza trama, ne prova 15 a caso (o quelli con `?` in `trama_cercata`) e scrive nel registro cosa troverebbe. Da eseguire prima, per capire quanto rende.
+- `cercaTrame`: per ogni libro senza trama prova l'ISBN (ricerca, scheda completa del volume, altre edizioni italiane con stesso titolo e autore) e, se l'ISBN manca o Google non lo conosce, titolo + autore (senza autore, o con `AA.VV.`, non cerca: il titolo da solo aggancia libri diversi). Scrive la trama e segna `trama_cercata`. Come `cercaCopertine` lavora 4 minuti e mezzo, riparte da sola (al massimo 10 volte per lancio) e con la quota esaurita riprova dopo mezz'ora; si segue nel tab `Log` (righe "trame"). Non tocca le trame già scritte.
+- `fermaTrame`: la interrompe. `riprovaTrame`: svuota il segno dei libri ancora senza trama (dopo aver corretto ISBN, titoli o autori), poi di nuovo `cercaTrame`.
+
+Le trame segnate `altra edizione` o `per titolo` vengono da un'edizione diversa dalla copia fisica: stesso titolo e stesso autore, ma conviene darci un'occhiata (filtro sulla colonna `trama_cercata`). Ogni libro costa da 2 a 7 richieste; la quota è di 1000 al giorno.
+
 ### Area riservata (`admin.html`)
 - Login con password.
 - Campo ISBN unico: accetta 10 o 13 cifre, con o senza trattini/spazi; controllo della cifra di verifica.
-- "Cerca" → Google Books, poi Open Library se il primo non trova nulla → compila il form.
+- "Cerca" → Google Books, SBN e Open Library in parallelo → compila il form (trama e copertina vengono da Google Books).
 - Il form resta sempre modificabile; senza risultati si compila a mano.
 - Scelta della categoria da menu; "Salva" → `aggiungiLibro`.
 
@@ -246,7 +255,7 @@ Dopo aver aggiornato lo script va rieseguito `setup` (crea il tab `Persone` e le
 
 1. Creare il Google Sheet dall'account della sagra; Estensioni → Apps Script → incollare `apps-script/Code.gs`.
 2. Eseguire `setup` dall'editor: crea i tab, i menu a tendina e la formula della scadenza.
-3. Impostazioni progetto → Proprietà script: `ADMIN_PASSWORD`, facoltativa `GOOGLE_BOOKS_KEY`. Controllo: eseguire `prova`. Mail degli avvisi, indirizzo per le risposte e orari di ritiro (`EMAIL_BIBLIOTECARIA`, `EMAIL_RISPOSTE`, `ORARI_RITIRO`) si impostano poi dall'area riservata, scheda Impostazioni.
+3. Impostazioni progetto → Proprietà script: `ADMIN_PASSWORD` e `GOOGLE_BOOKS_KEY` (chiave API di Google Cloud con la sola "Books API" abilitata: senza, niente trame né copertine da Google Books; `provaIsbn` dice se c'è e se funziona). Controllo: eseguire `prova`. Mail degli avvisi, indirizzo per le risposte e orari di ritiro (`EMAIL_BIBLIOTECARIA`, `EMAIL_RISPOSTE`, `ORARI_RITIRO`) si impostano poi dall'area riservata, scheda Impostazioni.
 4. Distribuisci → Applicazione web → esegui come: me, accesso: chiunque. Copiare l'URL.
 5. Incollare l'URL in `API_URL` di `index.html` e `admin.html`, fare push su `main`.
 6. GitHub → Settings → Pages → deploy da `main`, cartella root.

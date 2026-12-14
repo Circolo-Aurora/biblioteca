@@ -986,7 +986,23 @@ const testoPulito = s => String(s || "")
   .replace(/<\/?(br|p|div|li)[^>]*>/gi, " ").replace(/<[^>]+>/g, "")
   .replace(/\s+/g, " ").replace(/\s+([.,;:!?])/g, "$1").trim();
 
+// Google Books passa da Apps Script, dove sta la chiave: dal browser, senza chiave, Google risponde quasi sempre 429
+// (quota anonima condivisa con tutti). Se lo script non risponde o non ha ancora questa funzione, si prova comunque dal browser.
 async function daGoogleBooks(isbn) {
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 12000);
+  let errore;
+  try {
+    const d = await (await fetch(`${API_URL}?azione=gbooks&isbn=${isbn}`, { signal: ctrl.signal })).json();
+    if (d.ok && "trovato" in d) {
+      return d.trovato ? { titolo: d.titolo || "", autori: d.autori || "", editore: d.editore || "", anno: d.anno || "", trama: testoPulito(d.trama), copertina: d.copertina || "" } : null;
+    }
+    errore = new Error(d.errore || "Apps Script non ha la ricerca Google Books: va pubblicata la versione nuova");
+  } catch (err) { errore = err; }
+  finally { clearTimeout(t); }
+  try { return await daGoogleBooksDiretto(isbn); }
+  catch (err) { console.warn("Google Books dal browser", err); throw errore; }
+}
+async function daGoogleBooksDiretto(isbn) {
   const chiedi = async q => {
     const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${q}&maxResults=1`);
     if (!r.ok) throw new Error("Google Books " + r.status);
@@ -1094,7 +1110,9 @@ formIsbn.addEventListener("submit", async e => {
     libro.titolo.focus();
   } else {
     for (const k of ["titolo", "autori", "editore", "anno", "trama"]) libro[k].value = trovate.map(f => f.dati[k]).find(Boolean) || "";
-    const dove = `Trovato su ${trovate.map(f => f.nome).join(", ").replace(/, ([^,]*)$/, " e $1")}.`;
+    const mute = NOMI.filter((n, i) => esiti[i].status === "rejected");
+    const dove = `Trovato su ${trovate.map(f => f.nome).join(", ").replace(/, ([^,]*)$/, " e $1")}.`
+      + (mute.length ? ` ${mute.join(" e ")} non ${mute.length > 1 ? "hanno" : "ha"} risposto${mute.includes("Google Books") ? " (la trama viene da lì: scrivila a mano o riprova più tardi)" : ""}.` : "");
     esito.className = "esito ok";
     esito.textContent = dove + " Cerco la copertina…";
     libro.categoria.focus();
