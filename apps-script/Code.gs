@@ -904,8 +904,11 @@ function chiediGoogleBooks_(url) {
 
 // La trama di un'altra edizione italiana dello stesso libro: stesso titolo e stesso autore (le regole delle copertine).
 // La ricerca quasi mai riporta la trama, quindi delle prime 3 edizioni che corrispondono si apre la scheda completa.
+// Senza autore non si cerca: il titolo da solo aggancia libri diversi («Sapori in festa» senza autore aveva preso la
+// trama del libro di un cuoco), e una trama sbagliata sul sito è peggio di nessuna trama.
 function tramaAltraEdizione_(titolo, autori, giaVisto) {
   const cognome = cognome_(autori);
+  if (!cognome) return "";
   const q = encodeURIComponent(titoloBase_(titolo) + (cognome ? " " + cognome : ""));
   const items = chiediGoogleBooks_("volumes?q=" + q + "&maxResults=10&printType=books&langRestrict=it").items || [];
   let aperte = 0;
