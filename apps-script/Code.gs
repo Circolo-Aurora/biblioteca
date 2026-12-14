@@ -857,52 +857,94 @@ function cercaGoogleBooks_(v) {
   const isbn = normalizzaIsbn_(v || "");
   if (!isbn) return { ok: false, errore: "ISBN non valido." };
   const cache = CacheService.getScriptCache();
-  const salvato = cache.get("gb_" + isbn);
+  const salvato = cache.get("gb2_" + isbn);
   if (salvato) return JSON.parse(salvato);
   const key = PropertiesService.getScriptProperties().getProperty("GOOGLE_BOOKS_KEY");
+  const coda = "country=IT" + (key ? "&key=" + key : "");
+  // una richiesta: il JSON, oppure un errore che dice che cosa ha risposto Google
+  const chiedi = url => {
+    const r = googleBooks_("https://www.googleapis.com/books/v1/" + url + (url.indexOf("?") < 0 ? "?" : "&") + coda);
+    const codice = r.getResponseCode();
+    if (codice === 200) return JSON.parse(r.getContentText());
+    let perche = ""; try { perche = JSON.parse(r.getContentText()).error.message; } catch (e) {}
+    throw new Error("Google Books ha risposto " + codice + (key ? "" : " (manca la chiave GOOGLE_BOOKS_KEY)") + (perche ? ": " + perche : ""));
+  };
   let out;
   try {
-    let vol = null;
+    let trovato = null;
     for (const q of ["isbn:" + isbn, isbn]) {   // alcune edizioni si trovano solo senza "isbn:"
-      const r = googleBooks_("https://www.googleapis.com/books/v1/volumes?q=" + q + "&maxResults=1&country=IT" + (key ? "&key=" + key : ""));
-      const codice = r.getResponseCode();
-      if (codice !== 200) {
-        let perche = ""; try { perche = JSON.parse(r.getContentText()).error.message; } catch (e) {}
-        return { ok: false, errore: "Google Books ha risposto " + codice + (key ? "" : " (manca la chiave GOOGLE_BOOKS_KEY)") + (perche ? ": " + perche : "") };
-      }
-      const it = (JSON.parse(r.getContentText()).items || [])[0];
-      if (it && it.volumeInfo) { vol = it.volumeInfo; break; }
+      const it = (chiedi("volumes?q=" + q + "&maxResults=1").items || [])[0];
+      if (it && it.volumeInfo) { trovato = it; break; }
     }
-    out = vol ? Object.assign({ ok: true, trovato: true }, campiGoogleBooks_(vol)) : { ok: true, trovato: false };
+    if (!trovato) out = { ok: true, trovato: false };
+    else {
+      out = Object.assign({ ok: true, trovato: true }, campiGoogleBooks_(trovato.volumeInfo));
+      out.trama_da = out.trama ? "ricerca per ISBN" : "";
+      // La trama è la cosa che manca più spesso: la ricerca per ISBN spesso non la riporta. Si prova allora la scheda
+      // completa del volume e poi le altre edizioni italiane dello stesso libro. Se qui qualcosa va storto, restano gli altri dati.
+      if (!out.trama) {
+        try {
+          const scheda = chiedi("volumes/" + encodeURIComponent(trovato.id));
+          out.trama = tramaGoogleBooks_(scheda.volumeInfo || {});
+          if (out.trama) out.trama_da = "scheda del volume";
+        } catch (err) { out.nota = String(err.message || err); }
+      }
+      if (!out.trama && out.titolo) {
+        try {
+          const altra = tramaAltraEdizione_(out.titolo, out.autori, chiedi);
+          if (altra) { out.trama = altra; out.trama_da = "altra edizione"; }
+        } catch (err) { out.nota = String(err.message || err); }
+      }
+    }
   } catch (err) {
-    return { ok: false, errore: "Google Books non raggiungibile: " + (err.message || err) };
+    return { ok: false, errore: /^Google Books ha risposto/.test(err.message || "") ? err.message : "Google Books non raggiungibile: " + (err.message || err) };
   }
-  try { cache.put("gb_" + isbn, JSON.stringify(out), 21600); } catch (err) {}
+  if (!out.nota) try { cache.put("gb2_" + isbn, JSON.stringify(out), 21600); } catch (err) {}   // con un tentativo fallito si riprova alla prossima
   return out;
+}
+
+// La trama di un'altra edizione italiana dello stesso libro: stesso titolo e stesso autore (le regole delle copertine).
+function tramaAltraEdizione_(titolo, autori, chiedi) {
+  const cognome = cognome_(autori);
+  const q = encodeURIComponent(titoloBase_(titolo) + (cognome ? " " + cognome : ""));
+  const items = chiedi("volumes?q=" + q + "&maxResults=10&printType=books&langRestrict=it").items || [];
+  for (const it of items) {
+    const vi = it.volumeInfo || {};
+    const trama = tramaGoogleBooks_(vi);
+    if (!trama || (vi.language && vi.language !== "it")) continue;
+    if (corrisponde_(titolo, autori, (vi.title || "") + (vi.subtitle ? ": " + vi.subtitle : ""), vi.authors || [])) return trama;
+  }
+  return "";
+}
+
+// Sotto i 60 caratteri non è una trama (capita "Romanzo", o una riga di catalogo).
+function tramaGoogleBooks_(v) {
+  const t = pulisci_(String(v.description || "").replace(/<\/?(br|p|div|li)[^>]*>/gi, " ").replace(/<[^>]+>/g, ""), 3000);
+  return t.length >= 60 ? t : "";
 }
 
 function campiGoogleBooks_(v) {
   const img = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || "";
-  const trama = String(v.description || "").replace(/<\/?(br|p|div|li)[^>]*>/gi, " ").replace(/<[^>]+>/g, "");
   return {
     titolo: pulisci_(v.title, 300),
     autori: pulisci_((v.authors || []).join(", "), 300),
     editore: pulisci_(v.publisher, 150),
     anno: (String(v.publishedDate || "").match(/\d{4}/) || [""])[0],
-    trama: pulisci_(trama, 3000),
+    trama: tramaGoogleBooks_(v),
     copertina: img.replace(/^http:/, "https:").replace("&edge=curl", "")
   };
 }
 
 // Prova dall'editor (e concede il permesso di collegarsi a siti esterni): cerca due ISBN su SBN e su Google Books.
-// Per Google Books scrive anche se la chiave c'è e quanto è lunga la trama trovata.
+// Per Google Books scrive anche se la chiave c'è, quanto è lunga la trama trovata e da dove viene.
+// I risultati restano in memoria 6 ore: per riprovare subito gli stessi ISBN, cambiali qui sotto.
 function provaIsbn() {
-  const isbn = ["9788845928987", "9788842092995"];
+  const isbn = ["9788845928987", "9788842092995", "9788804668237"];
   isbn.forEach(i => console.log("SBN " + i + " → " + JSON.stringify(cercaSbn_(i))));
   console.log("Chiave GOOGLE_BOOKS_KEY impostata: " + !!PropertiesService.getScriptProperties().getProperty("GOOGLE_BOOKS_KEY"));
   isbn.forEach(i => {
     const g = cercaGoogleBooks_(i);
-    console.log("Google Books " + i + " → " + (!g.ok ? g.errore : !g.trovato ? "nessun risultato" : "«" + g.titolo + "», trama di " + g.trama.length + " caratteri, copertina " + (g.copertina ? "sì" : "no")));
+    console.log("Google Books " + i + " → " + (!g.ok ? g.errore : !g.trovato ? "nessun risultato" : "«" + g.titolo + "», trama di " + g.trama.length + " caratteri" + (g.trama_da ? " (da: " + g.trama_da + ")" : "") + ", copertina " + (g.copertina ? "sì" : "no") + (g.nota ? " — " + g.nota : "")));
   });
 }
 
